@@ -1,7 +1,7 @@
 """Uses the page the way a person would, by click and by key.   python test/ui.py [chromium|firefox|webkit]"""
 import sys
 from playwright.sync_api import sync_playwright
-from common import SLOW, serve, check, done, open_page, until, READY
+from common import SLOW, serve, check, done, open_page, until, READY, LATE_CLOSE
 engine = sys.argv[1] if len(sys.argv) > 1 else 'chromium'
 url = serve()
 T = 'window.__lunchtime.'
@@ -71,6 +71,12 @@ with sync_playwright() as p:
     c = pg.evaluate("() => { const c = document.querySelector('.fr.on canvas'); return [c.width, c.height, ...c.getContext('2d').getImageData(3, 10, 1, 1).data]; }")
     check(c[0] == c[1] and c[2] > 150 and c[3] > 150 and c[4] < 60, 'a 1:1 crop saves the middle of the picture', c); pg.click('[data-key="crop"] [data-v="full"]')
     check('1:1' in pg.locator('#note').inner_text(), 'without the crop, the take says which one it needs', pg.locator('#note').inner_text()); act('UNDO'); act('UNDO')
+
+    # what is done right after a window closes counts, even if the browser tells late that it has closed
+    lt = open_page(b, url, 'laptop-1280x720', init=LATE_CLOSE); size = lambda: lt.evaluate(T + 'S.take.size'); lt.keyboard.press('Space'); lt.keyboard.press('n')
+    r = lt.evaluate("async () => { const S = window.__lunchtime.S; document.getElementById('askYes').click(); await null; await null; window.__lunchtime.action('CAPTURE'); const now = S.take.size; await new Promise((r) => setTimeout(r, 900)); return [now, S.take.size, S.take.number]; }"); check(r == [1, 1, 2], 'a frame captured right after NEW TAKE is in the new take', r)
+    lt.keyboard.press('n'); lt.click('#askNo'); lt.keyboard.press('n'); lt.wait_for_timeout(900); check(lt.is_visible('#ask'), 'asked again at once, the window waits for an answer'); lt.keyboard.press('Escape'); lt.wait_for_timeout(700); check(size() == 1 and lt.evaluate(T + 'S.take.number') == 2, 'Esc keeps the take')
+    lt.click('#tab-shoot'); lt.click('[data-act=REMOTE]'); r = lt.evaluate("() => { document.getElementById('remote').close(); dispatchEvent(new KeyboardEvent('keydown', { key: ' ', code: 'Space', cancelable: true })); return [window.__lunchtime.S.take.size, window.__lunchtime.set.remote]; }"); check(r == [2, ''], 'Space right after the remote window captures', r); check(not lt.errs, 'no errors there', lt.errs); lt.context.close()
 
     # a phone held sideways
     sd = open_page(b, url, 'phone-land-844x390'); vis = lambda q: sd.locator(q).is_visible()

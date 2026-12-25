@@ -9,7 +9,14 @@ export function ask({ title, text, yes, no }) {
   $('h-ask').textContent = title; $('askText').textContent = text; $('askYes').textContent = yes; $('askNo').textContent = no;
   d.returnValue = '';
   d.showModal();
-  return new Promise((ok) => d.addEventListener('close', () => ok(d.returnValue === 'yes'), { once: true }));
+  // The answer counts from the press. The browser tells of the closing a moment
+  // later, and what the user did in between would come before the answer.
+  return new Promise((ok) => {
+    const yes = $('askYes'), press = (e) => { e.preventDefault(); done(true); };
+    const done = (v) => { yes.removeEventListener('click', press); d.removeEventListener('close', shut); if (d.open) d.close(); ok(v); };
+    const shut = () => { if (!d.open) done(false); };      // Esc, the other button; not the late news of an earlier window
+    yes.addEventListener('click', press); d.addEventListener('close', shut);
+  });
 }
 
 // The take is open in another window. The only way on is to take it over.

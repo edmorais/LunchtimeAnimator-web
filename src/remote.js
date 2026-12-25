@@ -18,7 +18,7 @@ export function keyName(id) {
 }
 
 let listening = false, changed = () => {}, shoot = () => {}, others = () => '';
-export const isListening = () => listening;
+export const isListening = () => listening && $('remote').open;     // the browser tells late that it has closed
 // `others`: what a key does already, in words
 export function onRemote(o) { ({ changed, shoot, others } = o); }
 
@@ -70,7 +70,6 @@ async function headset(on) {
 }
 
 export function startRemote() {
-  $('remote').addEventListener('close', () => { listening = false; });
   $('remoteClear').addEventListener('click', () => { setSetting('remote', ''); listening = true; draw('Cleared. Press another button, or close this window.'); changed(); });
   $('headset').hidden = !('mediaSession' in navigator);
   $('headset').addEventListener('click', () => { listening = false; headset($('headset').getAttribute('aria-pressed') !== 'true'); });

@@ -31,6 +31,8 @@ def done(): sys.exit(1 if fails else 0)
 VIEWS = {'desk-1440x900': (1440, 900, 1, False), 'laptop-1280x720': (1280, 720, 1, False), 'tablet-820x1180': (820, 1180, 2, True),
          'phone-390x844': (390, 844, 2, True), 'phone-land-844x390': (844, 390, 2, True), 'phone-bar-780x330': (780, 330, 2, True),
          'small-360x640': (360, 640, 2, True)}
+# the browser tells late that a window has closed, as it does on a slow machine
+LATE_CLOSE = "(() => { const add = EventTarget.prototype.addEventListener; EventTarget.prototype.addEventListener = function (t, f, o) { return add.call(this, t, t === 'close' && this instanceof HTMLDialogElement ? function (e) { setTimeout(() => f.call(this, e), 600); } : f, o); }; })()"
 FAKE_CAMERA = ['--use-fake-ui-for-media-stream', '--use-fake-device-for-media-stream']
 # makes the fake camera answer as a good Android phone would; what it was asked is in __asked
 PHONE_CAMERA = """(() => {
