@@ -20,6 +20,8 @@ let onThumb = () => {}, onTrouble = () => {}, onSaved = () => {};
 export function onFrames(o) { ({ onThumb, onTrouble, onSaved } = o); }
 
 export const size = (id) => images.get(id);
+// pictures still being encoded: a slow phone may need a pause
+export const unfinished = () => { let n = 0; for (const e of images.values()) if (e.encoding) n++; return n; };
 
 // ------------------------------------------------------------------ in
 // Takes the canvas over: the caller must not draw on it again.

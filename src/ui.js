@@ -7,6 +7,8 @@ import { shapeProblem } from './camera.js';
 import { thumb, size } from './frames.js';
 import { pad, timecode } from './take.js';
 import { KEYS } from './input.js';
+import { keyName } from './remote.js';
+import { rows } from './adjust.js';
 
 const $ = (id) => document.getElementById(id);
 const all = (q) => [...document.querySelectorAll(q)];
@@ -38,7 +40,7 @@ function bind() {
     const b = e.target.closest('[data-v]');
     if (b) action('SET', { k: g.dataset.key, v: b.dataset.v });
   });
-  for (const f of all('input[type=range]')) f.addEventListener('input', () => action('SET', { k: f.dataset.key, v: f.value }));
+  for (const f of all('input[data-key]')) f.addEventListener('input', () => action('SET', { k: f.dataset.key, v: f.value }));
 
   $('source').addEventListener('change', (e) => action('SOURCE', e.target.value));
 
@@ -220,9 +222,52 @@ function drawCameras() {
   if (key !== listed) { listed = key; $('source').replaceChildren(...rows.map(([id, name]) => new Option(name, id))); }
   $('source').value = now;
   $('btCam').textContent = on ? 'STOP' : 'START';
-  $('btCall').hidden = S.camera || set.card || S.mode !== 'live' || !S.ready;
+  $('btCall').hidden = S.camera || set.card || S.mode !== 'live' || !S.ready || S.count > 0;
   $('callText').textContent = S.starting ? 'STARTING…' : 'START CAMERA';
   $('btCall').disabled = S.starting;
+}
+
+// The camera's adjustments take the place of the other camera settings. The rows
+// depend on the camera, so they are made here and then only updated.
+let adjWas = '', adjOpen = false;
+function drawAdjust() {
+  device.classList.toggle('adjusting', S.adjust);
+  if (S.adjust !== adjOpen) {
+    adjOpen = S.adjust; adjWas = '';
+    if (adjOpen) { $('panels').scrollTop = 0; for (const ms of [400, 1500]) setTimeout(() => { if (S.adjust) drawAdjust(); }, ms); }    // Chrome tells late what a camera can do
+    else if (document.activeElement === document.body || $('p-adjust').contains(document.activeElement)) setTimeout(() => $('btAdjust').focus({ preventScroll: true }));
+  }
+  if (!S.adjust) return;
+  const { rows: list, missing, changed } = rows(), key = list.map((r) => r.id + r.key).join();
+  if (key !== adjWas || !$('adjs').children.length) {
+    adjWas = key;
+    $('adjs').replaceChildren(...list.map((r) => {
+      const d = document.createElement('div'); d.className = 'adj'; d.dataset.id = r.id;
+      if (!r.onoff) {
+        d.innerHTML = '<label class="fader"><span class="lab"></span><output></output><input type="range" min="0" max="1000"></label>';
+        d.querySelector('.lab').textContent = r.name;
+        d.querySelector('input').addEventListener('input', (e) => action('ADJ', { id: r.id, v: e.target.value }));
+      }
+      if (r.key || r.onoff) {
+        const b = document.createElement('button'), led = document.createElement('i');
+        b.className = 'key'; led.className = 'led'; b.append(led, r.onoff ? r.name : 'AUTO');
+        if (r.key) b.setAttribute('aria-label', `Automatic ${r.name.toLowerCase()}`);
+        b.addEventListener('click', () => action('ADJAUTO', r.id));
+        d.append(b);
+      }
+      return d;
+    }));
+    if (document.activeElement === document.body) $('adjs').querySelector('input, button')?.focus({ preventScroll: true });
+  }
+  list.forEach((r, i) => {
+    const d = $('adjs').children[i], f = d.querySelector('input'), b = d.querySelector('.key'), on = r.onoff ? r.on : r.auto;
+    if (f) { f.step = r.step; if (document.activeElement !== f || r.auto) f.value = r.at; f.style.setProperty('--p', f.value / 1000); f.setAttribute('aria-valuetext', r.text); f.previousElementSibling.textContent = r.text; }
+    if (b) { b.classList.toggle('latched', on); b.setAttribute('aria-pressed', on); }
+  });
+  const none = $('adjNone');
+  none.hidden = !missing.length;
+  none.textContent = list.length ? `This camera or browser does not offer: ${missing.join(', ').toLowerCase()}.` : 'This camera, or this browser, does not let a page change its settings. On a computer or an Android phone, Chrome and Edge offer the most.';
+  $('btRevert').disabled = !changed;
 }
 
 function drawTabs() {
@@ -246,7 +291,7 @@ export function sync() {
     const k = b.dataset.toggle, on = k === 'lapse' ? S.lapse : set[k];
     b.classList.toggle('latched', on); b.setAttribute('aria-pressed', on);
   }
-  for (const f of all('input[type=range]')) {
+  for (const f of all('input[data-key]')) {
     const v = set[f.dataset.key], text = v.toFixed(f.dataset.dec || 0) + f.dataset.unit;
     f.value = v;
     f.style.setProperty('--p', (v - f.min) / (f.max - f.min));
@@ -264,6 +309,10 @@ export function sync() {
   const lamp = document.querySelector('[data-ann=save]'), unsaved = S.save === 'failed' || S.save === 'off';
   lamp.classList.toggle('bad', unsaved); lamp.textContent = unsaved ? 'NOT SAVED' : 'SAVE';
   drawCameras();
+  drawAdjust();
+  $('btRemote').textContent = set.remote ? 'REMOTE: ' + keyName(set.remote) : 'SET REMOTE KEY';
+  $('count').hidden = !S.count; $('count').textContent = S.count || '';
+  $('capLabel').textContent = S.count ? 'CANCEL' : 'CAPTURE'; $('capIcon').setAttribute('href', S.count ? '#i-stop' : '#i-rec');
   const left = S.msgUntil - performance.now(), msg = $('rdMsg'), text = left > 0 ? S.msg : '';
   if (msg.textContent !== text) msg.textContent = text;
   msg.classList.toggle('bad', S.msgBad);

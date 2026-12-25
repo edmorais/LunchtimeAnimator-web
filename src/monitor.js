@@ -85,6 +85,7 @@ function drawOsd(now) {
     if (set.exp > 1) tl.push('ON ' + (set.exp === 2 ? 'TWOS' : 'THREES'));
     if (set.onion !== '0' && !t.empty) tl.push(`ONION ${set.onion.toUpperCase()} ${set.mix}%`);
   }
+  if (S.lapse) tl.push(S.lapseLeft === null ? 'LAPSE WAITING' : `LAPSE ${S.lapseLeft.toFixed(1)}S`);
   const tr = small ? [] : [`F${pad(t.head + 1, 4)}/${pad(t.size, 4)}`, timecode(Math.max(0, t.head), set.fps)];
   const f = frameSize();
   const bl = small ? [] : [now < S.msgUntil ? S.msg : `${S.source}  ${f.w}X${f.h}${set.mirror ? '  MIRROR' : ''}`];

@@ -11,6 +11,7 @@ const SPEC = {
   sideTab: ['capture', ['capture', 'shoot', 'play', 'edit', 'camera', 'export']],     // the same, for a phone held sideways
   onion: ['1', ['0', '1', '3', 'diff']], mix: [45, 0, 100], exp: [1, [1, 2, 3]],
   timer: [0, [0, 2, 5, 10]], interval: [3, 0.5, 15],
+  remote: [''],                      // the key or gamepad button that also captures, see remote.js
   fps: [12, [8, 12, 15, 24]], last: [12, 4, 48],
   loop: [false], ping: [false], autolive: [true],
   insert: ['end', ['end', 'head']],
@@ -49,7 +50,9 @@ export const S = {
   mode: 'live',                      // live | review | play
   take: new Take(),
   flip: false,                       // FLIP held: show the last frame in place of the live picture
-  lapse: false,
+  lapse: false, lapseLeft: null,     // time-lapse on; seconds to the next frame, or null while it waits
+  count: 0,                          // the self-timer: seconds left
+  adjust: false,                     // the camera's adjustments are open
   ready: false,                      // the saved take is back; until then nothing may change it
   save: '',                          // '' all is saved | busy | failed | off: there is nowhere to save
   camera: false, starting: false,    // a camera is running, not the test card

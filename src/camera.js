@@ -3,6 +3,7 @@
 // A source has `picture` (anything drawImage takes), `width` and `height`.
 import { S, set, setSetting } from './state.js';
 import { size } from './frames.js';
+import { attach, detach, resend } from './adjust.js';
 
 const BARS = ['#c0c0c0', '#c0c000', '#00c0c0', '#00c000', '#c000c0', '#c00000', '#0000c0'];
 
@@ -86,6 +87,11 @@ function ask(id) {
 // A crop across the way the phone is held keeps a third of the picture, so ask
 // for a larger one. `grow`: only if what there is doesn't do; turning the phone
 // should change as little as possible.
+const sizes = () => {
+  const v = { width: { ideal: asked[0] }, height: { ideal: asked[1] } };
+  if (set.size !== 'max') v.frameRate = { ideal: 30 };
+  return v;
+};
 export async function tune(grow = false) {
   const { videoWidth: w, videoHeight: h } = video, o = wanted();
   if (!stream || !w) return;
@@ -96,14 +102,13 @@ export async function tune(grow = false) {
   }
   if (grow ? want[0] <= asked[0] && want[1] <= asked[1] : want.join() === asked.join()) return;
   asked = want;
-  const v = { width: { ideal: want[0] }, height: { ideal: want[1] } };
-  if (set.size !== 'max') v.frameRate = { ideal: 30 };
-  try { await stream.getVideoTracks()[0].applyConstraints(v); } catch { /* it stays as it was, only less sharp */ }
+  try { await stream.getVideoTracks()[0].applyConstraints(sizes()); } catch { /* it stays as it was, only less sharp */ }
+  resend();                          // a new size may put exposure and focus back on automatic
 }
 
 export async function startCamera(id = set.cam) {
   const mine = ++turn;               // a later start or stop makes this one void
-  halt(stream); stream = null; lost = false;
+  halt(stream); stream = null; lost = false; detach();
   S.starting = true; changed();
   let got = null;
   try {
@@ -132,14 +137,14 @@ export async function startCamera(id = set.cam) {
   S.camId = track.getSettings().deviceId || id;
   setSetting('cam', S.camId); setSetting('camOn', true); setSetting('card', false);
   S.source = 'CAMERA'; changed();
-  tune(true);
+  tune(true).then(() => { if (mine === turn) attach(track, sizes); });
   await listCameras();               // only now does the browser tell their names
   if (mine !== turn) return;
   S.source = S.cams.find((c) => c.id === S.camId)?.name || 'CAMERA';
   changed();
 }
 function toCard() {
-  halt(stream); stream = null; video.srcObject = null;
+  halt(stream); stream = null; video.srcObject = null; detach();
   source = card; S.camera = S.starting = false; S.source = 'TEST CARD';
 }
 // `off`: the user's choice, so it stays off next time too

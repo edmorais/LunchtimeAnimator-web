@@ -1,6 +1,7 @@
 // The keyboard. The list also fills the help window, so the two agree.
-import { S } from './state.js';
-import { action } from './actions.js';
+import { S, set } from './state.js';
+import { action, say } from './actions.js';
+import { keyId, isListening, assign } from './remote.js';
 
 // [keys, what the help says, action, argument]
 export const KEYS = [
@@ -35,8 +36,24 @@ const busy = (e, k) => {
   return t.matches?.('input[type=range], [role=slider], [role=tab]') && /[←→↑↓]|Home|End/.test(k);
 };
 
+// what a key does already, in words: for the window that sets the remote's key
+export const meaning = (id) => { const r = KEYS.find(([keys]) => keys.includes(ARROWS[id] || id)); return r && r[2] !== 'CAPTURE' ? r[1] : ''; };
+
+let swallow = '';                    // the key whose release must do nothing
 export function startKeyboard() {
   addEventListener('keydown', (e) => {
+    if (isListening()) {             // the next key becomes the remote's; Esc and Tab still work the window
+      if (['Escape', 'Tab'].includes(e.key)) return;
+      e.preventDefault();
+      if (!e.repeat && !['Shift', 'Control', 'Alt', 'AltGraph', 'Meta'].includes(e.key)) { swallow = e.key; assign(keyId(e)); }
+      return;
+    }
+    if (set.remote && keyId(e) === set.remote && !(e.ctrlKey || e.metaKey || e.altKey) && !document.querySelector('dialog[open]')) {
+      e.preventDefault(); swallow = e.key;
+      if (!e.repeat) action('CAPTURE');
+      return;
+    }
+    if (e.key === 'Escape' && S.adjust && !document.querySelector('dialog[open]')) return action('ADJUST');
     if (e.ctrlKey || e.metaKey || e.altKey) {
       if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'z' && !busy(e, 'z')) { e.preventDefault(); action(e.shiftKey ? 'REDO' : 'UNDO'); }
       return;
@@ -49,8 +66,36 @@ export function startKeyboard() {
     action(...hit);
   });
   addEventListener('keyup', (e) => {
+    if (swallow === e.key) { swallow = ''; e.preventDefault(); return; }
     if (e.key === 'Tab' && S.flip) action('FLIP', false);
     if (e.key === ' ' && !busy(e, 'Space')) e.preventDefault();  // or Space would also press the focused key
   });
   addEventListener('blur', () => { if (S.flip) action('FLIP', false); });
+}
+
+// ------------------------------------------------------------------ gamepads
+// On a pad the browser knows: A or a trigger captures, B is LIVE, X flips while
+// held, Y plays, and the cross steps. Any other pad may be a camera remote, so
+// all its buttons capture. The one set as the remote always does.
+const PAD = { 0: ['CAPTURE'], 6: ['CAPTURE'], 7: ['CAPTURE'], 1: ['LIVE'], 2: ['FLIP', true], 3: ['PLAY'], 14: ['STEPB'], 15: ['STEPF'] };
+const pads = new Map();              // index → which buttons were down
+export function pollPads() {
+  let list = [];
+  try { list = navigator.getGamepads?.() || []; } catch { return; }     // not allowed here
+  for (const g of list) {
+    if (!g?.connected) continue;
+    // a pad shows up with its first press, so that press counts
+    const was = pads.get(g.index) || [], is = g.buttons.map((b) => b.pressed || b.value > .5);
+    if (!pads.has(g.index)) say('GAMEPAD CONNECTED');
+    pads.set(g.index, is);
+    is.forEach((down, i) => {
+      if (down === !!was[i]) return;
+      if (!down) { if (PAD[i]?.[0] === 'FLIP' && S.flip) action('FLIP', false); return; }
+      if (isListening()) return assign('pad:' + i);
+      if (document.querySelector('dialog[open]')) return;
+      const hit = set.remote === 'pad:' + i || g.mapping !== 'standard' ? ['CAPTURE'] : PAD[i];
+      if (hit) action(...hit);
+    });
+  }
+  for (const i of pads.keys()) if (!list[i]?.connected) pads.delete(i);
 }

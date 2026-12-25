@@ -1,7 +1,7 @@
 """Checks every size in both looks, and saves shots/ to look at.   python test/look.py [name part]"""
 import sys
 from playwright.sync_api import sync_playwright
-from common import serve, check, done, open_page, VIEWS, ROOT
+from common import serve, check, done, open_page, VIEWS, ROOT, FAKE_CAMERA, PHONE_CAMERA
 only = sys.argv[1:]
 out = ROOT / 'shots'; out.mkdir(exist_ok=True)
 FILL = """() => { const L = window.__lunchtime, n = performance.now(); for (let i = 0; i < 14; i++) { L.setSetting('exp', i % 5 == 2 ? 2 : 1); L.action('CAPTURE'); }
@@ -36,21 +36,24 @@ JS = r"""(min) => {
     layout: document.getElementById('device').dataset.layout, picture: `${Math.round(m.width)}x${Math.round(m.height)}` }; }"""
 url = serve()
 with sync_playwright() as p:
-    b = p.chromium.launch()
+    b = p.chromium.launch(args=FAKE_CAMERA)
     for view in VIEWS:
         if only and not any(o in view for o in only): continue
-        pg = open_page(b, url, view); pg.evaluate(FILL)
+        pg = open_page(b, url, view, permissions=['camera'], init=PHONE_CAMERA); pg.evaluate(FILL)
         for look, least in (('normal', 4.5), ('contrast', 7)):
             pg.evaluate("(v) => window.__lunchtime.action('SET', { k: 'contrast', v })", 'on' if look == 'contrast' else 'off')
             kind = pg.evaluate("document.getElementById('device').dataset.layout")
             bad = {k: [] for k in ('low', 'small', 'tiny', 'cut')}; side = False; info = {}
-            tabs = ['shoot'] if kind == 'desk' else ['capture'] * (kind == 'side') + ['shoot', 'play', 'edit', 'camera', 'export']
+            tabs = (['shoot'] if kind == 'desk' else ['capture'] * (kind == 'side') + ['shoot', 'play', 'edit', 'camera', 'export']) + ['adjust']
             for tab in tabs:
-                pg.evaluate("(v) => window.__lunchtime.action('TAB', v)", tab)
+                if tab == 'adjust': pg.evaluate("window.__lunchtime.action('CAMERA')"); pg.wait_for_function("window.__lunchtime.S.camera"); pg.wait_for_timeout(350); pg.evaluate("window.__lunchtime.action('ADJUST')"); pg.wait_for_function("document.querySelectorAll('.adj').length === 7")
+                else: pg.evaluate("(v) => window.__lunchtime.action('TAB', v)", tab)
                 pg.evaluate("async () => { for (let i = 0; i < 2; i++) await new Promise(requestAnimationFrame); await Promise.allSettled(document.getAnimations().map((a) => a.finished)); }")     # colours fade in
                 r = pg.evaluate(JS, least); side |= r['sideways']; info[tab] = r['panel'] if tab != 'capture' else 0
                 for k in bad: bad[k] += [x for x in r[k] if x not in bad[k]]
-                if tab in (tabs[0], 'camera', 'export') or (kind == 'side' and tab == 'shoot'): pg.screenshot(path=str(out / ('%s-%s%s.png' % (view, look, '' if tab == tabs[0] else '-' + tab))))
+                if tab in (tabs[0], 'camera', 'export', 'adjust') or (kind == 'side' and tab == 'shoot'): pg.screenshot(path=str(out / ('%s-%s%s.png' % (view, look, '' if tab == tabs[0] else '-' + tab))))
+            pg.evaluate("window.__lunchtime.action('CAMERA')"); pg.evaluate("window.__lunchtime.action('REMOTE')"); d = pg.evaluate("(() => { const r = document.getElementById('remote'), b = r.getBoundingClientRect(); return [r.scrollHeight - r.clientHeight, b.left >= 0 && b.right <= innerWidth && b.top >= 0 && b.bottom <= innerHeight, r.scrollWidth <= r.clientWidth]; })()")
+            pg.wait_for_timeout(100); pg.screenshot(path=str(out / ('%s-%s-remote.png' % (view, look)))); check(d[1] and d[2], 'the remote window fits the screen', d); pg.keyboard.press('Escape')
             print('--', view, look, r['layout'], 'picture', r['picture'], 'page scrolls', r['page'], 'panels scroll', info)
             check(not bad['low'], 'text contrast is at least %s:1' % least, bad['low']); check(not bad['small'], 'keys are big enough to hit', bad['small'])
             check(not bad['tiny'], 'no text under 9.5 px', bad['tiny']); check(not bad['cut'], 'every label fits its key', bad['cut']); check(not side, 'nothing scrolls sideways')

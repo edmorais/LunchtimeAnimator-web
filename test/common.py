@@ -30,11 +30,26 @@ def done(): sys.exit(1 if fails else 0)
 VIEWS = {'desk-1440x900': (1440, 900, 1, False), 'laptop-1280x720': (1280, 720, 1, False), 'tablet-820x1180': (820, 1180, 2, True),
          'phone-390x844': (390, 844, 2, True), 'phone-land-844x390': (844, 390, 2, True), 'phone-bar-780x330': (780, 330, 2, True),
          'small-360x640': (360, 640, 2, True)}
+FAKE_CAMERA = ['--use-fake-ui-for-media-stream', '--use-fake-device-for-media-stream']
+# makes the fake camera answer as a good Android phone would; what it was asked is in __asked
+PHONE_CAMERA = """(() => {
+  const caps = { exposureMode: ['continuous', 'manual'], exposureTime: { min: 1, max: 10000, step: 1 }, iso: { min: 50, max: 3200, step: 1 }, exposureCompensation: { min: -4, max: 4, step: .1 }, whiteBalanceMode: ['continuous', 'manual'], colorTemperature: { min: 2300, max: 7500, step: 50 },
+    focusMode: ['manual', 'single-shot', 'continuous'], focusDistance: { min: .1, max: 5, step: .01 }, zoom: { min: 1, max: 8, step: .1 }, torch: true };
+  const first = { exposureMode: 'continuous', exposureTime: 166, iso: 200, exposureCompensation: 0, whiteBalanceMode: 'continuous', colorTemperature: 4800, focusMode: 'continuous', focusDistance: 1.2, zoom: 1, torch: false };
+  const P = MediaStreamTrack.prototype, { getCapabilities: gc, getSettings: gs, applyConstraints: ac } = P, st = new WeakMap(), of = (t) => { if (!st.has(t)) st.set(t, { ...first, born: performance.now() }); return st.get(t); };
+  window.__asked = []; window.__refuse = '';
+  P.getCapabilities = function () { return { ...gc.call(this), ...(performance.now() - of(this).born > 300 ? caps : { exposureMode: undefined, exposureTime: undefined, focusMode: undefined, focusDistance: undefined }) }; };
+  P.getSettings = function () { const { born, ...s } = of(this); return { ...gs.call(this), ...s }; };
+  P.applyConstraints = async function (c) { __asked.push(JSON.parse(JSON.stringify(c || {}))); const { advanced = [], ...size } = c || {}; await new Promise((r) => setTimeout(r, 40));
+    if (__refuse === 'mixed' && advanced.length && size.width) throw new DOMException('Mixing is not supported', 'OverconstrainedError'); if (__refuse === 'all' && advanced.length) throw new DOMException('no', 'OverconstrainedError');
+    if (size.width) await ac.call(this, size); if (advanced.length || __refuse === 'forgets') Object.assign(of(this), { ...first }); for (const a of advanced) Object.assign(of(this), a); };
+})()"""
 READY = 'window.__lunchtime?.S.ready'
-def open_page(browser, url, view, **kw):
+def open_page(browser, url, view, init=None, **kw):
     w, h, dpr, touch = VIEWS[view]
     if browser.browser_type.name != 'firefox': kw['is_mobile'] = touch
     ctx = browser.new_context(viewport={'width': w, 'height': h}, device_scale_factor=dpr, has_touch=touch, **kw)
+    if init: ctx.add_init_script(init)
     pg = ctx.new_page(); pg.errs = []
     pg.on('pageerror', lambda e: pg.errs.append(str(e)))
     pg.on('console', lambda m: pg.errs.append(m.text) if m.type == 'error' else None)

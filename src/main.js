@@ -2,7 +2,9 @@ import { S, set, setSetting } from './state.js';
 import { Take } from './take.js';
 import { action, say, begin, refresh, tick } from './actions.js';
 import { draw } from './monitor.js';
-import { startKeyboard } from './input.js';
+import { startKeyboard, pollPads, meaning } from './input.js';
+import { startRemote, onRemote } from './remote.js';
+import { onAdjust } from './adjust.js';
 import { startUI, layout, drawStrip } from './ui.js';
 import { claim } from './store.js';
 import { restore, onFrames } from './frames.js';
@@ -13,7 +15,10 @@ window.__lunchtime = { S, set, setSetting, action, layout };     // for the test
 
 startUI();
 startKeyboard();
-(function frame(now) { tick(now); draw(now); requestAnimationFrame(frame); })(performance.now());
+startRemote();
+onRemote({ changed: refresh, shoot: () => action('CAPTURE'), others: meaning });
+onAdjust({ changed: refresh, say });
+(function frame(now) { pollPads(); tick(now); draw(now); requestAnimationFrame(frame); })(performance.now());
 
 const MB = 1e6;
 async function checkSpace() {

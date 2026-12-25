@@ -1,7 +1,11 @@
 // Every key, button and remote ends here, so they can't behave differently.
 import { S, set, setSetting, cycle, highContrast } from './state.js';
-import { add, save, ahead, ready, holds } from './frames.js';
+import { add, save, ahead, ready, holds, unfinished } from './frames.js';
 import { Player } from './player.js';
+import { Countdown, Lapse } from './shutter.js';
+import { awake, isAwake } from './awake.js';
+import { openRemote } from './remote.js';
+import * as adjust from './adjust.js';
 import { source, grab, shapeProblem, startCamera, stopCamera, tune } from './camera.js';
 import { ask } from './dialogs.js';
 import { flash } from './monitor.js';
@@ -15,6 +19,8 @@ export function onChange(all, head) { changed = all; moved = head; }
 let kept = null;
 export function refresh() {
   if (S.ready && S.take.order !== kept) { kept = S.take.order; save(); }
+  if (!S.camera) S.adjust = false;
+  awake(S.camera || S.lapse || timer.on);
   changed();
 }
 export function begin() {            // the saved take is in place, or there was none
@@ -54,6 +60,7 @@ function stop() {
   if (set.autolive) live(); else S.mode = 'review';
 }
 export function tick(now) {
+  shutter(now);
   if (S.mode !== 'play') return;
   const t = S.take, was = t.head, first = t.id(player.from);
   // as far ahead as half a second to a second, and never more than fits
@@ -65,6 +72,38 @@ export function tick(now) {
   if (f === null) { t.seek(player.from + player.n - 1); stop(); changed(); }
   else if (f !== was) { t.seek(f); moved(); }
 }
+// ------------------------------------------------------------------ the shutter
+const timer = new Countdown(), lapse = new Lapse();
+let ticked = 0, withCamera = false;  // withCamera: the time-lapse began with a camera, so it doesn't go on with the test card
+const asking = () => !!document.querySelector('dialog[open]');
+
+// `quiet`: the time-lapse, which should not speak every few seconds
+function shoot(quiet = false) {
+  const t = S.take, n = set.exp;
+  if (S.starting || !source.width) return say('THE CAMERA IS STARTING');
+  const wrong = shapeProblem();
+  if (S.mode !== 'live') live();
+  if (wrong) return say(wrong, true, 4000);
+  t.insert(add(grab(set.mirror), set.quality === 'lossless'), n, set.insert === 'end' ? t.size : t.head + 1);
+  edited(); flash();
+  if (!quiet) say(n > 1 ? `CAPTURED X${n}` : 'CAPTURED');
+}
+function shutter(now) {
+  const away = now - ticked > 2000;  // the page was hidden, or the device slept
+  ticked = now;
+  if (timer.on && (away || S.mode !== 'live')) { timer.stop(); say('TIMER STOPPED'); }
+  const count = timer.left(now);
+  if (timer.done(now)) { S.count = 0; shoot(); refresh(); }
+  else if (count !== S.count) { S.count = count; changed(); }
+
+  if (!S.lapse) { S.lapseLeft = null; return; }
+  if (S.save === 'failed') { S.lapse = false; say('TIME-LAPSE STOPPED: NOT SAVED', true, 7000); return refresh(); }
+  const every = set.interval * 1000;
+  if (away || S.mode !== 'live' || timer.on || asking() || S.starting || (withCamera && !S.camera && !set.card) || shapeProblem()) { lapse.wait(); S.lapseLeft = null; return; }
+  if (unfinished() < 4 && lapse.due(now, every)) { shoot(true); refresh(); }
+  S.lapseLeft = lapse.left(now, every) / 1000;
+}
+
 // Edits while playing: the frame meant has gone by, so only stop there.
 const still = (fn) => () => {
   if (S.mode !== 'play') return fn();
@@ -76,14 +115,11 @@ const later = (what) => () => say(what + ' COMES IN A LATER STAGE');
 
 const A = {
   CAPTURE() {
-    const t = S.take, n = set.exp;
-    if (S.starting || !source.width) return say('THE CAMERA IS STARTING');
-    const wrong = shapeProblem();
+    if (timer.on) { timer.stop(); S.count = 0; return say('TIMER STOPPED'); }
+    if (!set.timer || S.starting || shapeProblem()) return shoot();
     if (S.mode !== 'live') live();
-    if (wrong) return say(wrong, true, 4000);
-    t.insert(add(grab(set.mirror), set.quality === 'lossless'), n, set.insert === 'end' ? t.size : t.head + 1);
-    edited(); flash();
-    say(n > 1 ? `CAPTURED X${n}` : 'CAPTURED');
+    const now = performance.now();
+    timer.start(now, set.timer); S.count = timer.left(now);
   },
   DELETE: still(() => {
     const t = S.take, i = t.head;
@@ -139,8 +175,23 @@ const A = {
   HELP() { const d = document.getElementById('help'); d.open ? d.close() : d.showModal(); },
   PLAY() { S.mode === 'play' ? stop() : play(0, S.take.size - 1); },
   PLAYLAST() { play(S.take.size - set.last, S.take.size - 1); },
-  LAPSE: later('TIME-LAPSE'),
-  ADJUST: later('CAMERA ADJUST'), REMOTE: later('THE REMOTE KEY'), EXPORT: later('EXPORT'),
+  LAPSE() {
+    S.lapse = !S.lapse; lapse.wait();
+    if (!S.lapse) return say('TIME-LAPSE OFF');
+    withCamera = S.camera;
+    if (S.mode !== 'live') live();
+    say(`A FRAME EVERY ${set.interval.toFixed(1)} S`);
+    setTimeout(() => { if (S.lapse && !isAwake()) say('KEEP THE SCREEN ON: IT MAY SLEEP', true, 7000); }, 1500);
+  },
+  ADJUST() {
+    if (S.adjust) { S.adjust = false; return; }
+    if (!S.camera) return say('START THE CAMERA FIRST');
+    A.TAB('camera'); S.adjust = true;
+  },
+  ADJ({ id, v }) { adjust.move(id, v); }, ADJAUTO(id) { adjust.toggle(id); },
+  REVERT() { adjust.revert(); say('CAMERA AS IT WAS'); },
+  REMOTE() { openRemote(); },
+  EXPORT: later('EXPORT'),
 };
 
 const EDITS = new Set(['CAPTURE', 'SCREEN', 'DELETE', 'UNDO', 'REDO', 'DUP', 'MOVE', 'MOVEL', 'MOVER', 'NEWTAKE']);

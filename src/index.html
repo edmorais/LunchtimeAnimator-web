@@ -61,6 +61,7 @@ try {
       <div class="osd-bl" id="osdBL"></div>
     </div>
     <div class="call"><p class="note" id="note" hidden aria-hidden="true"></p><button class="key" id="btCall" data-act="CAMERA"><svg><use href="#i-live"/></svg><span id="callText">START CAMERA</span></button></div>
+    <div class="count" id="count" hidden aria-hidden="true"></div>
     <div class="flash" id="flash"></div>
     <video id="cam" playsinline muted aria-hidden="true" tabindex="-1"></video>
   </section>
@@ -72,7 +73,7 @@ try {
 
   <section class="transport" id="transport" aria-label="Capture and transport">
     <button class="key tall undo" data-act="UNDO" title="Undo (Z)"><svg><use href="#i-undo"/></svg><span>UNDO</span></button>
-    <button class="key tall capture" data-act="CAPTURE" title="Capture a frame (Space)"><svg><use href="#i-rec"/></svg><span>CAPTURE</span></button>
+    <button class="key tall capture" data-act="CAPTURE" title="Capture a frame (Space)"><svg><use id="capIcon" href="#i-rec"/></svg><span id="capLabel">CAPTURE</span></button>
     <button class="key tall delete" data-act="DELETE" title="Delete this frame (Backspace)"><svg><use href="#i-trash"/></svg><span>DELETE</span></button>
     <button class="key tkey" data-act="STEPB" data-repeat title="Back one frame (←)"><svg><use href="#i-back"/></svg><span>BACK</span></button>
     <button class="key tkey" data-act="STEPF" data-repeat title="Forward one frame (→)"><svg><use href="#i-fwd"/></svg><span>FWD</span></button>
@@ -109,7 +110,7 @@ try {
         <button class="key" data-toggle="lapse"><i class="led"></i>TIME-LAPSE</button>
         <label class="fader"><span class="lab">INTERVAL</span><output></output><input type="range" data-key="interval" min="0.5" max="15" step="0.5" data-unit=" S" data-dec="1"></label>
       </div>
-      <button class="key" data-act="REMOTE">SET REMOTE KEY</button>
+      <button class="key" data-act="REMOTE" id="btRemote">SET REMOTE KEY</button>
     </section>
 
     <section class="panel" data-tab="play" id="p-play" aria-labelledby="h-play">
@@ -159,7 +160,17 @@ try {
         <button class="key" data-toggle="guides"><i class="led"></i>GUIDES</button>
         <button class="key" data-toggle="osd"><i class="led"></i>TEXT</button>
       </div>
-      <button class="key" data-act="ADJUST">ADJUST EXPOSURE, FOCUS…</button>
+      <button class="key" data-act="ADJUST" id="btAdjust" title="Adjust the camera (A)">ADJUST EXPOSURE, FOCUS…</button>
+    </section>
+
+    <section class="panel" data-tab="camera" id="p-adjust" aria-labelledby="h-adjust">
+      <h2 id="h-adjust">ADJUST THE CAMERA</h2>
+      <div class="adjs" id="adjs"></div>
+      <p class="hint" id="adjNone" hidden></p>
+      <div class="row">
+        <button class="key" data-act="REVERT" id="btRevert" title="Put everything back">REVERT</button>
+        <button class="key main" data-act="ADJUST" id="btDone" title="Close (Esc)">DONE</button>
+      </div>
     </section>
 
     <section class="panel" data-tab="export" id="p-export" aria-labelledby="h-export">
@@ -188,6 +199,15 @@ try {
   <h2 id="h-help">KEYBOARD SHORTCUTS</h2>
   <dl class="keys" id="helpKeys"></dl>
   <form method="dialog"><button class="key main">CLOSE</button></form>
+</dialog>
+
+<dialog class="sheet small" id="remote" aria-labelledby="h-remote" aria-describedby="remoteMsg">
+  <h2 id="h-remote">REMOTE KEY</h2>
+  <p class="lcd now"><small>CAPTURES A FRAME</small><span id="remoteNow">NONE</span></p>
+  <p id="remoteMsg" role="status"></p>
+  <p class="fine">Remotes that work as a keyboard, presentation clickers and gamepads can be used. Those that only change the volume can’t: browsers keep that key for themselves.</p>
+  <button class="key" type="button" id="headset" aria-pressed="false"><i class="led"></i>TRY A HEADSET BUTTON</button>
+  <form method="dialog"><button class="key" type="button" id="remoteClear">CLEAR</button><button class="key main" id="remoteClose">CLOSE</button></form>
 </dialog>
 
 <dialog class="sheet small" id="ask" aria-labelledby="h-ask" aria-describedby="askText">
