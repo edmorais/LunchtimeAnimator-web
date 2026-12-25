@@ -14,8 +14,16 @@ FAKE = {'chromium': dict(args=['--use-fake-ui-for-media-stream', '--use-fake-dev
 DB = """() => new Promise((ok) => { const r = indexedDB.open('lunchtime-animator'); r.onsuccess = () => { const t = r.result.transaction(['take', 'images', 'thumbs']), o = {};
   t.objectStore('take').get('current').onsuccess = (e) => { o.take = e.target.result; }; t.objectStore('images').getAll().onsuccess = (e) => { o.types = e.target.result.map((x) => x.type); o.bytes = e.target.result.map((x) => x.bytes.byteLength); };
   t.objectStore('images').getAllKeys().onsuccess = (e) => { o.ids = e.target.result; }; t.objectStore('thumbs').getAllKeys().onsuccess = (e) => { o.small = e.target.result; }; t.oncomplete = () => { r.result.close(); ok(o); }; }; })"""
-SPOT = "() => { const c = document.getElementById('screen'), x = c.getContext('2d'), o = []; for (const [a, b] of [[.1, .4], [.5, .3], [.5, .7], [.9, .5]]) o.push(...x.getImageData(c.width * a | 0, c.height * b | 0, 1, 1).data.slice(0, 3)); return o; }"
-near = lambda a, b, d=14: all(abs(x - y) <= d for x, y in zip(a, b))
+# a frame as the monitor shows it, made small. JPEG softens colour at sharp edges, so single pixels
+# prove nothing; over the whole picture the same frame is within 0.5 and the next one is 3 or more away
+SEE = """async (i) => { const f = await import('./frames.js'), L = window.__lunchtime, id = L.S.take.id(i); L.setSetting('osd', false); L.action('SEEK', i);
+  while (!f.ready(id)) { f.picture(id); await new Promise((r) => setTimeout(r, 20)); } for (let k = 0; k < 3; k++) await new Promise(requestAnimationFrame);
+  const s = document.createElement('canvas'); s.width = 64; s.height = 36; const x = s.getContext('2d'); x.drawImage(document.getElementById('screen'), 0, 0, 64, 36); return [...x.getImageData(0, 0, 64, 36).data]; }"""
+# captures, then waits until the live picture is plainly another one: pretend cameras can be slow to change
+SHOOT = """async () => { const { drawLive } = await import('./camera.js'), s = document.createElement('canvas'); s.width = 64; s.height = 36; const x = s.getContext('2d', { willReadFrequently: true });
+  const look = () => { drawLive(x); return x.getImageData(0, 0, 64, 36).data; }, a = look(), end = performance.now() + 9000; window.__lunchtime.action('CAPTURE');
+  for (;;) { await new Promise((r) => setTimeout(r, 50)); const b = look(); let d = 0; for (let i = 0; i < a.length; i++) d += Math.abs(a[i] - b[i]); if (d / a.length > 3) return true; if (performance.now() > end) return d / a.length; } }"""
+apart = lambda a, b: sum(abs(x - y) for x, y in zip(a, b)) / len(a)
 
 with sync_playwright() as p:
     b = getattr(p, engine).launch(**FAKE)
@@ -43,14 +51,13 @@ with sync_playwright() as p:
     else:
         pg.click('#btCall'); pg.wait_for_function(T + 'S.msgBad', timeout=8000); check(not S('camera') and S('source') == 'TEST CARD', 'without a camera it says so and keeps the test card', msg())
 
-    for k in range(3): pg.keyboard.press('Space'); pg.wait_for_timeout(120)
+    new = [pg.evaluate(SHOOT) for k in range(3)]; check(new == [True] * 3, 'the live picture moves', new)
     saved(); d = pg.evaluate(DB)
     check(d['take']['order'] == order() and d['ids'] == d['small'] == order() and set(d['types']) == {'image/jpeg'}, 'every frame is saved as it is taken', d)
-    pg.click('.fr >> nth=1'); pg.wait_for_timeout(150); was = pg.evaluate(SPOT); o = order()
+    was, other = pg.evaluate(SEE, 1), pg.evaluate(SEE, 2); o = order()
     back(); check(order() == o, 'after a reload the take is back', order())
     if engine == 'chromium': check(S('camera'), 'and the camera carries on by itself')
-    pg.click('.fr >> nth=1'); until(pg, "import('./frames.js').then((f) => { const t = window.__lunchtime.S.take; return f.ready(t.id(t.head)); })"); pg.wait_for_timeout(100); now = pg.evaluate(SPOT)
-    check(near(was, now), 'with the same pictures in it', (was, now))
+    now = pg.evaluate(SEE, 1); check(apart(was, now) < 1 < apart(other, now), 'with the same pictures in it, in their places', (apart(was, now), apart(other, now)))
     act('LIVE'); pg.keyboard.press('Space'); saved(); check(len(set(order())) == 4, 'new frames never reuse an old number', order())
     pg.keyboard.press('Backspace'); saved(); check(len(pg.evaluate(DB)['ids']) == 4, 'a deleted picture stays while UNDO can bring it back')
     back(); act('CAPTURE'); saved(); d = pg.evaluate(DB); check(d['ids'] == sorted(d['take']['order']) and len(d['ids']) == 4, 'and goes once it no longer can', d)
@@ -70,9 +77,9 @@ with sync_playwright() as p:
     # more frames than fit decoded in memory: 1 second apart is not needed, only different pictures
     if engine == 'chromium':
         pg.evaluate("async () => { for (let i = 0; i < 90; i++) { window.__lunchtime.action('CAPTURE'); await new Promise((r) => setTimeout(r, 12)); } }"); saved()
-        pg.keyboard.press('End'); pg.wait_for_timeout(200); pg.keyboard.press('Home'); until(pg, "import('./frames.js').then((f) => { const t = window.__lunchtime.S.take; return f.ready(t.id(t.head)); })"); pg.wait_for_timeout(100); a = pg.evaluate(SPOT)
+        pg.keyboard.press('End'); pg.wait_for_timeout(200); pg.keyboard.press('Home'); fetched = pg.evaluate("async () => { const f = await import('./frames.js'), t = window.__lunchtime.S.take, end = performance.now() + 8000; while (!f.ready(t.id(0)) && performance.now() < end) await new Promise((r) => setTimeout(r, 20)); return f.ready(t.id(0)); }")
         sharp = pg.evaluate("async () => { const { ready } = await import('./frames.js'); const o = window.__lunchtime.S.take.order; return [ready(o[0]), o.filter(ready).length, o.length]; }")
-        check(sharp[0] and sharp[1] < sharp[2], 'a long take keeps only part of itself in memory (%d of %d), and fetches the rest' % (sharp[1], sharp[2]), sharp); act('LIVE')
+        check(fetched and sharp[1] < sharp[2], 'a long take keeps only part of itself in memory (%d of %d), and fetches the rest' % (sharp[1], sharp[2]), sharp); act('LIVE')
 
     # no room left
     pg.evaluate("() => { const p = IDBObjectStore.prototype; window.__put = p.put; p.put = function () { throw new DOMException('full', 'QuotaExceededError'); }; }")

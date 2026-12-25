@@ -46,7 +46,8 @@ with sync_playwright() as p:
             bad = {k: [] for k in ('low', 'small', 'tiny', 'cut')}; side = False; info = {}
             tabs = ['shoot'] if kind == 'desk' else ['capture'] * (kind == 'side') + ['shoot', 'play', 'edit', 'camera', 'export']
             for tab in tabs:
-                pg.evaluate("(v) => window.__lunchtime.action('TAB', v)", tab); pg.wait_for_timeout(260)
+                pg.evaluate("(v) => window.__lunchtime.action('TAB', v)", tab)
+                pg.evaluate("async () => { for (let i = 0; i < 2; i++) await new Promise(requestAnimationFrame); await Promise.allSettled(document.getAnimations().map((a) => a.finished)); }")     # colours fade in
                 r = pg.evaluate(JS, least); side |= r['sideways']; info[tab] = r['panel'] if tab != 'capture' else 0
                 for k in bad: bad[k] += [x for x in r[k] if x not in bad[k]]
                 if tab in (tabs[0], 'camera', 'export') or (kind == 'side' and tab == 'shoot'): pg.screenshot(path=str(out / ('%s-%s%s.png' % (view, look, '' if tab == tabs[0] else '-' + tab))))
