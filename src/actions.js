@@ -1,7 +1,7 @@
 // Every key, button and remote ends here, so they can't behave differently.
 import { S, set, setSetting, cycle, highContrast } from './state.js';
 import { add, save } from './frames.js';
-import { source, grab, shapeProblem, startCamera, stopCamera } from './camera.js';
+import { source, grab, shapeProblem, startCamera, stopCamera, tune } from './camera.js';
 import { ask } from './dialogs.js';
 import { flash } from './monitor.js';
 import { pad } from './take.js';
@@ -64,6 +64,7 @@ const A = {
     const was = set[k];
     setSetting(k, v);
     if (k === 'size' && set.size !== was && (S.camera || S.starting)) startCamera();
+    if (k === 'crop' && set.crop !== was) tune();
   },
   ONION() { setSetting('onion', cycle('onion')); say('ONION ' + (set.onion === '0' ? 'OFF' : set.onion.toUpperCase())); },
   FPS() { setSetting('fps', cycle('fps')); say(set.fps + ' FPS'); },
@@ -77,11 +78,12 @@ const A = {
       text: `The ${n === 1 ? 'frame' : n + ' frames'} of take ${t.number} will be deleted when you close or reload the app. Until then, UNDO brings ${n === 1 ? 'it' : 'them'} back.` })) return;
     t.startNew(); S.mode = 'live'; say(name(t.number) + ' IS EMPTY'); refresh();
   },
+  TAB(v) { setSetting(S.side ? 'sideTab' : 'tab', v); },
   CAMERA() { S.camera || S.starting ? (stopCamera(), say('CAMERA OFF')) : startCamera(); },
   SOURCE(id) { id === 'test' ? (setSetting('card', true), stopCamera()) : startCamera(id); },
   CHOOSE() {                         // the C key: the camera if there is none, else the list of them
     if (!S.camera && !S.starting) return void startCamera();
-    setSetting('tab', 'camera'); changed();
+    A.TAB('camera'); changed();
     const l = document.getElementById('source');
     l.focus();
     try { l.showPicker(); } catch { /* the list has the focus; that will do */ }

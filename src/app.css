@@ -272,14 +272,31 @@ button, select { font: inherit; color: inherit; }
 }
 .device:not([data-layout="desk"]) .anns i:not(.on) { display: none; }   /* no room for the lamps that are off */
 @media (max-width: 380px) { :root { --lcd: 12px; } .rd-count .big { font-size: 28px; } .tab { font-size: 11px; letter-spacing: 0; } }
-@media (max-height: 480px) {
-  :root { --gap: 7px; } .device { padding: 24px 12px 10px; } .brand { top: 7px; } .film { --th: 40px; }
-  .device[data-layout="land"] .display { padding-block: 4px; --lcd: 13.333px; } .device[data-layout="land"] .rd-count .big { font-size: 28px; }
-  .device[data-layout="land"] .transport { grid-template-columns: repeat(12, minmax(0, 1fr)); gap: 5px; }
-  .device[data-layout="land"] .transport .tall { min-height: 44px; } .device[data-layout="land"] .transport .tkey { min-height: 44px; }
-  .device[data-layout="land"] .transport .key svg { width: 18px; height: 18px; }
-  .device[data-layout="land"] .tab { min-height: 34px; }
+/* ------------------------------------------------------------ a phone held sideways
+   Low and wide: the display is one line, the tabs run down the right edge, and
+   the capture keys are a page of their own beside the picture. */
+.device:not([data-layout="side"]) #tab-capture { display: none; }
+.device[data-layout="side"] {
+  height: calc(100dvh - 16px); padding: 7px 10px 9px; --gap: 7px;
+  grid-template: "top top top" max-content "mon panels tabs" minmax(0, 1fr) "film panels tabs" max-content / minmax(0, var(--lw)) minmax(0, 1fr) 66px;
 }
+.device[data-layout="side"] .brand { width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+.device[data-layout="side"] .corner { top: 12px; right: 12px; }
+.device[data-layout="side"] .display { display: flex; gap: 14px; height: 31px; padding: 0 10px; margin-right: 158px; --lcd: 13.333px; }
+.device[data-layout="side"] .rd-main { flex: none; } .device[data-layout="side"] .rd-sub { flex: 1; } .device[data-layout="side"] .anns { margin: 0; }
+.device[data-layout="side"] .rd-count .big { font-size: 22px; } .device[data-layout="side"] .rd-count .unit span:last-child { display: none; }
+.device[data-layout="side"] .film { --th: 38px; } .device[data-layout="side"] .strip { height: 50px; padding: 5px; }
+.device[data-layout="side"] .strip-empty { font-size: 12px; }
+.device[data-layout="side"] .tabs { grid-template-columns: none; grid-auto-rows: minmax(0, 1fr); margin: 0 0 0 calc(-1 * var(--gap)); }
+.device[data-layout="side"] .tab { min-height: 0; margin: 0; border: var(--bw) solid #2b323d; border-left: 0; border-radius: 0 var(--r) var(--r) 0; font-size: 11px; letter-spacing: .04em; }
+.device[data-layout="side"] .tab[aria-selected="true"] { margin: 0 0 0 calc(-1 * var(--bw)); border-color: var(--frame); box-shadow: inset -2px 0 0 var(--vfd); }
+.device[data-layout="side"] :is(.panels, .transport) { border-radius: var(--r) 0 0 var(--r); }
+.device[data-layout="side"] .transport { grid-area: panels; padding: 8px; gap: 6px; grid-template-columns: repeat(6, minmax(0, 1fr)); grid-template-rows: minmax(60px, 2fr) repeat(3, minmax(40px, 1fr));
+  background: linear-gradient(180deg, #20262f, #15181e 160px); border: var(--bw) solid #465063; }
+.device[data-layout="side"] .transport .key { min-height: 0; } .device[data-layout="side"] .transport .capture { grid-column: 1 / -1; order: -1; }
+.device[data-layout="side"] .transport :is(.undo, .delete) { flex-direction: row; gap: 7px; }
+.device[data-layout="side"] .transport .key:not(.capture) svg { width: 19px; height: 19px; }
+.device[data-layout="side"][data-tab="capture"] .panels, .device[data-layout="side"]:not([data-tab="capture"]) .transport { display: none; }
 @media (prefers-reduced-motion: reduce) { .key, .monitor { transition: none; } }
 
 /* ------------------------------------------------------------ high contrast
@@ -303,6 +320,7 @@ button, select { font: inherit; color: inherit; }
 [data-contrast="more"] .anns i { display: none; opacity: 1; } [data-contrast="more"] .anns i.on { display: inline; } [data-contrast="more"] .lcd small { opacity: 1; }
 [data-contrast="more"] .monitor { background: #000; border-width: 3px; border-color: var(--accent); }
 [data-contrast="more"] .osd span { background: #000; font-weight: 600; }
+[data-contrast="more"] .device[data-layout="side"] .transport { background: #000; border-color: #fff; } [data-contrast="more"] .device[data-layout="side"] .tab { border-color: #fff; box-shadow: none; }
 [data-contrast="more"] .tab { background: #000; color: #fff; } [data-contrast="more"] .tab[aria-selected="true"] { background: #fff; color: #000; }
 [data-contrast="more"] .key:is(.latched, :active, .pressed):not(:disabled) { background: #fff; color: #000; border-color: #fff; transform: none; }
 [data-contrast="more"] .key.latched svg { color: #000; } [data-contrast="more"] .latched > .led { background: #000; box-shadow: none; }

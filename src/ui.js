@@ -43,13 +43,14 @@ function bind() {
   $('source').addEventListener('change', (e) => action('SOURCE', e.target.value));
 
   const tabs = all('.tab');
-  tabs.forEach((t, i) => {
-    t.addEventListener('click', () => { action('SET', { k: 'tab', v: t.dataset.tab }); $('panels').scrollTop = 0; });
+  tabs.forEach((t) => {
+    t.addEventListener('click', () => { action('TAB', t.dataset.tab); $('panels').scrollTop = 0; });
     t.addEventListener('keydown', (e) => {
-      const to = { ArrowLeft: i - 1, ArrowRight: i + 1, Home: 0, End: tabs.length - 1 }[e.key];
+      const row = tabs.filter((x) => x.offsetWidth), i = row.indexOf(t), [back, on] = S.side ? ['ArrowUp', 'ArrowDown'] : ['ArrowLeft', 'ArrowRight'];
+      const to = { [back]: i - 1, [on]: i + 1, Home: 0, End: row.length - 1 }[e.key];
       if (to === undefined) return;
       e.preventDefault();
-      const n = tabs[(to + tabs.length) % tabs.length];
+      const n = row[(to + row.length) % row.length];
       n.focus(); n.click();
     });
   });
@@ -161,6 +162,14 @@ function drawCameras() {
   $('btCall').disabled = S.starting;
 }
 
+function drawTabs() {
+  const tab = S.side ? set.sideTab : set.tab;
+  device.dataset.tab = tab;
+  $('tabs').setAttribute('aria-orientation', S.side ? 'vertical' : 'horizontal');
+  for (const b of all('.tab')) { const on = b.dataset.tab === tab; b.setAttribute('aria-selected', on); b.tabIndex = on ? 0 : -1; }
+  for (const p of all('.panel')) p.classList.toggle('on', p.dataset.tab === tab);
+}
+
 let msgT = 0, shape = 0;
 export function sync() {
   const t = S.take;
@@ -182,8 +191,7 @@ export function sync() {
     f.previousElementSibling.textContent = text;
   }
   for (const e of all('[data-when]')) e.hidden = !e.dataset.when.split('&').every((c) => { const [k, v] = c.split('='); return set[k] === v; });
-  for (const b of all('.tab')) { const on = b.dataset.tab === set.tab; b.setAttribute('aria-selected', on); b.tabIndex = on ? 0 : -1; }
-  for (const p of all('.panel')) p.classList.toggle('on', p.dataset.tab === set.tab);
+  drawTabs();
 
   // the display
   $('rdMode').textContent = S.mode.toUpperCase();
@@ -217,8 +225,10 @@ export function sync() {
 // ================================================================== layout
 export function layout() {
   const W = document.documentElement.clientWidth, H = innerHeight;
-  const mode = W >= 1180 && H >= 800 && W / H >= 1.2 ? 'desk' : W / H >= 1.05 && W >= 560 ? 'land' : 'port';
-  device.dataset.layout = mode;
+  // side: a phone held sideways, too low for keys and panels at once
+  const mode = W / H >= 1.05 && W >= 560 && H < 500 ? 'side' : W >= 1180 && H >= 800 && W / H >= 1.2 ? 'desk' : W / H >= 1.05 && W >= 560 ? 'land' : 'port';
+  device.dataset.layout = mode; S.side = mode === 'side';
+  drawTabs();
   const a = aspect(), inner = device.clientWidth - 2 * parseFloat(getComputedStyle(device).paddingLeft);
   if (mode === 'port') {
     // the picture's full width if it is wide; an upright one gets what the keys and a
@@ -226,6 +236,10 @@ export function layout() {
     const css = getComputedStyle(device), rows = ['.display', '.film', '.transport', '.tabs'].reduce((n, q) => n + device.querySelector(q).offsetHeight, 0);
     const room = device.clientHeight - parseFloat(css.paddingTop) - parseFloat(css.paddingBottom) - 5 * parseFloat(css.rowGap) - rows - 110;
     device.style.setProperty('--mh', Math.round(Math.min(inner / a, Math.max(200, Math.min(room, H * .5)))) + 'px');
+  } else if (mode === 'side') {
+    const css = getComputedStyle(device), high = (q) => device.querySelector(q).offsetHeight, gap = parseFloat(css.rowGap), rail = $('tabs').offsetWidth + 2 * gap;
+    const room = device.clientHeight - parseFloat(css.paddingTop) - parseFloat(css.paddingBottom) - high('.display') - high('.film') - 2 * gap;
+    device.style.setProperty('--lw', Math.round(Math.max(inner - rail - 380, Math.min(room * a, inner - rail - 266))) + 'px');
   } else if (mode === 'land') {
     const room = device.clientHeight - 40 - $('monitor').parentElement.querySelector('.film').offsetHeight;
     device.style.setProperty('--lw', Math.round(Math.max(inner * .42, Math.min(room * a, inner * (W < 900 ? .56 : .63), inner - 330))) + 'px');

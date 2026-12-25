@@ -90,7 +90,7 @@ with sync_playwright() as p:
         running(); ids = [c['id'] for c in S('cams')]; other = [i for i in ids if i != S('camId')][0]
         pg.select_option('#source', other); pg.wait_for_function(T + 'S.camId === %r' % other); running(); check(pg.locator('#source').input_value() == other, 'another camera can be chosen')
         n = len(order()); pg.click('[data-key="size"] [data-v="480"]'); running(); pg.wait_for_function("document.getElementById('cam').videoWidth === 640")
-        act('CAPTURE'); check(len(order()) == n and 'CHANGE PICTURE SIZE' in msg(), 'a picture of another shape is refused', msg())
+        act('CAPTURE'); check(len(order()) == n and 'SET CROP TO 16:9' in msg(), 'a picture of another shape is refused', msg())
         pg.click('[data-key="size"] [data-v="1080"]'); pg.wait_for_function("document.getElementById('cam').videoWidth === 1920"); running(); act('CAPTURE')
         sz = pg.evaluate("async () => { const { size } = await import('./frames.js'); const o = window.__lunchtime.S.take.order, e = size(o.at(-1)); return [e.w, e.h]; }")
         check(len(order()) == n + 1 and sz == [1280, 720], 'the same shape at another size is fitted to the take', sz)
@@ -110,7 +110,17 @@ with sync_playwright() as p:
         check(abs(r['width'] / r['height'] - 720 / 1280) < .02 and r['height'] > 280, 'an upright phone gives an upright monitor', r); q = ph.evaluate("[document.querySelector('.display').scrollHeight - document.querySelector('.display').clientHeight, document.getElementById('panels').clientHeight]"); check(q[0] <= 0 and q[1] >= 100, 'and nothing is squeezed for it', q); ph.click('[data-act=CAPTURE]')
         ph.wait_for_timeout(300); ph.screenshot(path='shots/phone-upright.png')
         ph.evaluate("() => { window.__c.width = 1280; window.__c.height = 720; }"); ph.wait_for_function("document.getElementById('cam').videoWidth === 1280"); ph.click('[data-act=CAPTURE]')
-        check(len(Q('take.order')) == 1 and 'UPRIGHT' in ph.locator('#note').inner_text(), 'turned mid-take, it asks to turn back and captures nothing', Q('msg')); check(not ph.errs, 'no errors on the phone', ph.errs); ph.wait_for_timeout(200); ph.screenshot(path='shots/phone-turned.png')
+        check(len(Q('take.order')) == 1 and 'TURN THE PHONE BACK, OR SET CROP TO 9:16' in ph.locator('#note').inner_text(), 'turned mid-take, it asks to turn back and captures nothing', Q('msg')); check(not ph.errs, 'no errors on the phone', ph.errs); ph.wait_for_timeout(200); ph.screenshot(path='shots/phone-turned.png')
+        # a wide film from an upright phone, and turning it no longer matters
+        last = "async () => { const { size } = await import('./frames.js'); const o = window.__lunchtime.S.take.order, e = size(o.at(-1)); return [e.w, e.h]; }"
+        ph.evaluate("() => { window.__c.width = 720; window.__c.height = 1280; const t = document.getElementById('cam').srcObject.getVideoTracks()[0]; t.applyConstraints = async (c) => { window.__asked = c; }; }"); ph.wait_for_function("document.getElementById('cam').videoWidth === 720")
+        ph.evaluate(T + "action('NEWTAKE')"); ph.click('#askYes'); ph.click('#tab-camera'); ph.click('[data-key="crop"] [data-v="16:9"]'); ph.wait_for_timeout(200); r = ph.locator('#screen').bounding_box()
+        check(abs(r['width'] / r['height'] - 16 / 9) < .02, 'CROP 16:9 gives an upright phone a wide monitor', r)
+        a = ph.evaluate('window.__asked'); check(a and a['height']['ideal'] >= 1280 and a['width']['ideal'] >= 2275, 'and asks the camera for a larger picture, to stay sharp', a)
+        ph.click('[data-act=CAPTURE]'); check(ph.evaluate(last) == [720, 404], 'the frame has the shape of the crop', ph.evaluate(last)); ph.screenshot(path='shots/phone-crop.png')
+        ph.evaluate("() => { window.__c.width = 2160; window.__c.height = 3840; }"); ph.wait_for_function("document.getElementById('cam').videoWidth === 2160"); check(not ph.locator('#note').is_visible(), 'a larger picture in the same crop still fits the take')
+        ph.evaluate("() => { window.__c.width = 1920; window.__c.height = 1080; }"); ph.wait_for_function("document.getElementById('cam').videoWidth === 1920"); ph.click('[data-act=CAPTURE]'); check(len(Q('take.order')) == 2, 'with a crop the phone can be turned mid-take', Q('msg'))
+        ph.evaluate(T + "action('NEWTAKE')"); ph.click('#askYes'); ph.click('[data-act=CAPTURE]'); check(ph.evaluate(last) == [1280, 720], 'a large picture is brought down to the size chosen', ph.evaluate(last))
         # the user says no (the test browser can't ask, so the answer is given for it)
         no = open_page(b, url, 'phone-390x844'); no.evaluate("() => { navigator.mediaDevices.getUserMedia = async () => { throw new DOMException('no', 'NotAllowedError'); }; }")
         no.click('#btCall'); no.wait_for_function(T + 'S.msgBad')

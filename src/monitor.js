@@ -1,6 +1,6 @@
 // The monitor: live picture or frame, onion skin, guides, and the text over it.
 import { S, set } from './state.js';
-import { source, shapeProblem } from './camera.js';
+import { source, shapeProblem, frameSize, drawLive } from './camera.js';
 import { picture, size, ready, ahead } from './frames.js';
 import { pad, timecode } from './take.js';
 
@@ -10,8 +10,8 @@ let diff = null;                     // scratch canvas for DIFF
 
 const shown = () => (!S.take.empty && (S.mode !== 'live' || S.flip) ? S.take.id(S.take.head) : null);   // the frame on screen, or null for the live picture
 export function aspect() {
-  const id = shown(), s = id !== null && size(id);
-  return (s ? s.w / s.h : source.width / source.height) || 16 / 9;
+  const id = shown(), s = (id !== null && size(id)) || frameSize();
+  return s.w / s.h || 16 / 9;
 }
 
 // Fits the canvas into the monitor, in whole device pixels.
@@ -32,13 +32,11 @@ export function fit() {
   $('osd').classList.toggle('small', ph < 260 || pw < 300);
 }
 
-function put(img, alpha = 1, flip = false, x = ctx) {
+function put(img, alpha = 1, x = ctx) {
   const { width: w, height: h } = x.canvas;
-  x.save();
   x.globalAlpha = alpha;
-  if (flip) { x.translate(w, 0); x.scale(-1, 1); }
   x.drawImage(img, 0, 0, w, h);
-  x.restore();
+  x.globalAlpha = 1;
 }
 
 function drawOnion() {
@@ -48,9 +46,9 @@ function drawOnion() {
     if (!g || !ready(t.id(t.head))) return;      // the thumbnail would differ everywhere
     diff ||= document.createElement('canvas').getContext('2d', { alpha: false });
     if (diff.canvas.width !== cv.width || diff.canvas.height !== cv.height) { diff.canvas.width = cv.width; diff.canvas.height = cv.height; }
-    put(source.picture, 1, set.mirror, diff);
+    drawLive(diff, 1, set.mirror);
     diff.globalCompositeOperation = 'difference';
-    put(g, 1, false, diff);
+    put(g, 1, diff);
     diff.globalCompositeOperation = 'source-over';
     put(diff.canvas, mix);
     return;
@@ -88,7 +86,8 @@ function drawOsd(now) {
     if (set.onion !== '0' && !t.empty) tl.push(`ONION ${set.onion.toUpperCase()} ${set.mix}%`);
   }
   const tr = small ? [] : [`F${pad(t.head + 1, 4)}/${pad(t.size, 4)}`, timecode(Math.max(0, t.head), set.fps)];
-  const bl = small ? [] : [now < S.msgUntil ? S.msg : `${S.source}  ${source.width}X${source.height}${set.mirror ? '  MIRROR' : ''}`];
+  const f = frameSize();
+  const bl = small ? [] : [now < S.msgUntil ? S.msg : `${S.source}  ${f.w}X${f.h}${set.mirror ? '  MIRROR' : ''}`];
   const key = JSON.stringify([tl, tr, bl]);
   if (key === osdWas) return;
   osdWas = key;
@@ -106,7 +105,7 @@ export function draw(now) {
     if (f) put(f);                   // if not, what was there stays a moment longer
     if (id !== near) { near = id; const { head, order } = S.take; ahead([order[head - 1], order[head + 1], order[head + 2]]); }
   } else if (source.width) {
-    put(source.picture, 1, set.mirror);
+    drawLive(ctx, 1, set.mirror);
     if (set.onion !== '0' && !S.take.empty && !shapeProblem()) drawOnion();
   }
   if (set.guides && S.mode !== 'play') drawGuides();

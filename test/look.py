@@ -26,10 +26,10 @@ JS = r"""(min) => {
   const need = matchMedia('(pointer: coarse)').matches ? 34 : 24;
   for (const e of document.querySelectorAll('.key, .tab, input, select')) if (seen(e)) { const r = (e.closest('.lcd') || e).getBoundingClientRect(); if (r.height < need || r.width < 40) small.push(`${e.textContent.trim().slice(0, 12) || e.dataset.key} ${Math.round(r.width)}x${Math.round(r.height)}`); }
   // the tiny keys take taps outside their edge, and must not touch the name
-  const nm = [...document.querySelectorAll('.brand span, .brand small')].filter(seen).pop().getBoundingClientRect();
+  const side = document.getElementById('device').dataset.layout === 'side', nm = (side ? document.querySelector('.display') : [...document.querySelectorAll('.brand span, .brand small')].filter(seen).pop()).getBoundingClientRect();
   if (nm.right > document.querySelector('.corner').getBoundingClientRect().left - 6) cut.push('the name meets the corner keys');
   for (const k of document.querySelectorAll('.tiny')) if (seen(k)) { const r = k.getBoundingClientRect(); if ([[r.x + r.width / 2, r.bottom + 5], [r.x - 4, r.y + 5], [r.right + 4, r.y + 5], [r.x + 4, r.top - 3]].some(([x, y]) => document.elementFromPoint(x, y) !== k)) small.push(k.id + ' tap area'); }
-  const dv = document.getElementById('device'), foot = document.querySelector('.panels').getBoundingClientRect().bottom, spill = foot - (dv.getBoundingClientRect().bottom - parseFloat(getComputedStyle(dv).paddingBottom));
+  const dv = document.getElementById('device'), foot = [...document.querySelectorAll('.panels, .transport')].filter(seen).reduce((n, e) => Math.max(n, e.getBoundingClientRect().bottom), 0), spill = foot - (dv.getBoundingClientRect().bottom - parseFloat(getComputedStyle(dv).paddingBottom));
   if (spill > 3) cut.push(`the panels leave the case by ${Math.round(spill)} px`);
   const d = document.documentElement, pn = document.getElementById('panels'), m = document.getElementById('screen').getBoundingClientRect();
   return { low: [...new Set(low)], small: [...new Set(small)], tiny: [...new Set(tiny)], cut: [...new Set(cut)], sideways: d.scrollWidth > d.clientWidth || pn.scrollWidth > pn.clientWidth, page: d.scrollHeight - innerHeight, panel: pn.scrollHeight - pn.clientHeight,
@@ -42,13 +42,14 @@ with sync_playwright() as p:
         pg = open_page(b, url, view); pg.evaluate(FILL)
         for look, least in (('normal', 4.5), ('contrast', 7)):
             pg.evaluate("(v) => window.__lunchtime.action('SET', { k: 'contrast', v })", 'on' if look == 'contrast' else 'off')
-            desk = pg.evaluate("document.getElementById('device').dataset.layout") == 'desk'
+            kind = pg.evaluate("document.getElementById('device').dataset.layout")
             bad = {k: [] for k in ('low', 'small', 'tiny', 'cut')}; side = False; info = {}
-            for tab in (['shoot'] if desk else ['shoot', 'play', 'edit', 'camera', 'export']):
-                pg.evaluate("(v) => window.__lunchtime.action('SET', { k: 'tab', v })", tab); pg.wait_for_timeout(260)
-                r = pg.evaluate(JS, least); side |= r['sideways']; info[tab] = r['panel']
+            tabs = ['shoot'] if kind == 'desk' else ['capture'] * (kind == 'side') + ['shoot', 'play', 'edit', 'camera', 'export']
+            for tab in tabs:
+                pg.evaluate("(v) => window.__lunchtime.action('TAB', v)", tab); pg.wait_for_timeout(260)
+                r = pg.evaluate(JS, least); side |= r['sideways']; info[tab] = r['panel'] if tab != 'capture' else 0
                 for k in bad: bad[k] += [x for x in r[k] if x not in bad[k]]
-                if tab in ('shoot', 'export'): pg.screenshot(path=str(out / ('%s-%s%s.png' % (view, look, '' if tab == 'shoot' else '-' + tab))))
+                if tab in (tabs[0], 'camera', 'export') or (kind == 'side' and tab == 'shoot'): pg.screenshot(path=str(out / ('%s-%s%s.png' % (view, look, '' if tab == tabs[0] else '-' + tab))))
             print('--', view, look, r['layout'], 'picture', r['picture'], 'page scrolls', r['page'], 'panels scroll', info)
             check(not bad['low'], 'text contrast is at least %s:1' % least, bad['low']); check(not bad['small'], 'keys are big enough to hit', bad['small'])
             check(not bad['tiny'], 'no text under 9.5 px', bad['tiny']); check(not bad['cut'], 'every label fits its key', bad['cut']); check(not side, 'nothing scrolls sideways')

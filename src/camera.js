@@ -29,6 +29,38 @@ const card = new TestCard();
 const lens = { picture: video, get width() { return video.videoWidth; }, get height() { return video.videoHeight; } };
 export let source = card;
 
+// ------------------------------------------------------------------ the crop
+// The middle of the picture, in the shape chosen: a phone held upright can shoot
+// a wide film. Everything that shows or saves the live picture goes through here.
+const RATIO = { '16:9': 16 / 9, '4:3': 4 / 3, '1:1': 1, '9:16': 9 / 16 };
+const even = (n) => 2 * Math.floor(n / 2 + .01);          // video needs even sizes
+export function cropped() {
+  const { width: w, height: h } = source, r = RATIO[set.crop];
+  if (!r || !w) return { x: 0, y: 0, w, h };
+  const cw = Math.min(w, h * r), ch = cw / r;
+  return { x: (w - cw) / 2, y: (h - ch) / 2, w: cw, h: ch };
+}
+// what a cropped frame should measure at the picture size chosen; null: as large as it comes
+function wanted() {
+  const r = RATIO[set.crop], n = Number(set.size);
+  return r && n ? (r >= 1 ? [even(n * r), n] : [n, even(n / r)]) : null;
+}
+// the size of the frames being shot
+export function frameSize() {
+  const c = cropped(), o = wanted();
+  if (set.crop === 'full' || !c.w) return { w: c.w, h: c.h };
+  return o && c.w > o[0] ? { w: o[0], h: o[1] } : { w: even(c.w), h: even(c.h) };
+}
+export function drawLive(x, alpha = 1, mirror = false) {
+  const { width: w, height: h } = x.canvas, c = cropped();
+  if (!c.w) return;
+  x.save();
+  x.globalAlpha = alpha;
+  if (mirror) { x.translate(w, 0); x.scale(-1, 1); }
+  x.drawImage(source.picture, c.x, c.y, c.w, c.h, 0, 0, w, h);
+  x.restore();
+}
+
 // ------------------------------------------------------------------ the camera
 const SIZES = { 480: [640, 480], 720: [1280, 720], 1080: [1920, 1080], max: [9999, 9999] };   // asked for, not demanded
 const WHY = {
@@ -36,7 +68,7 @@ const WHY = {
   NotFoundError: 'NO CAMERA FOUND', NotReadableError: 'ANOTHER APP IS USING THE CAMERA', AbortError: 'ANOTHER APP IS USING THE CAMERA',
   NoCamera: 'THIS BROWSER GIVES NO CAMERA HERE',
 };
-let stream = null, turn = 0, lost = false;
+let stream = null, turn = 0, lost = false, asked = [0, 0];
 let changed = () => {}, say = () => {};
 export function onCamera(o) { ({ changed, say } = o); }
 
@@ -44,10 +76,29 @@ const halt = (s) => { for (const t of s?.getTracks() || []) { t.onended = null; 
 
 function ask(id) {
   const [w, h] = SIZES[set.size];
+  asked = [w, h];
   const v = { width: { ideal: w }, height: { ideal: h } };
   if (set.size !== 'max') v.frameRate = { ideal: 30 };
   if (id !== 'any') v.deviceId = { exact: id }; else v.facingMode = { ideal: 'environment' };   // a phone's back camera
   return navigator.mediaDevices.getUserMedia({ video: v, audio: false });
+}
+
+// A crop across the way the phone is held keeps a third of the picture, so ask
+// for a larger one. `grow`: only if what there is doesn't do; turning the phone
+// should change as little as possible.
+export async function tune(grow = false) {
+  const { videoWidth: w, videoHeight: h } = video, o = wanted();
+  if (!stream || !w) return;
+  const want = SIZES[set.size].slice();
+  if (o) {
+    const k = Math.max(o[0] / w, o[1] / h);
+    want[0] = Math.max(want[0], Math.ceil(Math.max(w, h) * k)); want[1] = Math.max(want[1], Math.ceil(Math.min(w, h) * k));
+  }
+  if (grow ? want[0] <= asked[0] && want[1] <= asked[1] : want.join() === asked.join()) return;
+  asked = want;
+  const v = { width: { ideal: want[0] }, height: { ideal: want[1] } };
+  if (set.size !== 'max') v.frameRate = { ideal: 30 };
+  try { await stream.getVideoTracks()[0].applyConstraints(v); } catch { /* it stays as it was, only less sharp */ }
 }
 
 export async function startCamera(id = set.cam) {
@@ -81,6 +132,7 @@ export async function startCamera(id = set.cam) {
   S.camId = track.getSettings().deviceId || id;
   setSetting('cam', S.camId); setSetting('camOn', true); setSetting('card', false);
   S.source = 'CAMERA'; changed();
+  tune(true);
   await listCameras();               // only now does the browser tell their names
   if (mine !== turn) return;
   S.source = S.cams.find((c) => c.id === S.camId)?.name || 'CAMERA';
@@ -120,7 +172,7 @@ export async function resumeCamera() {
     if (lost && !S.camera && !S.starting && S.cams.some((c) => c.id === set.cam)) startCamera();   // plugged in again
     changed();
   });
-  video.addEventListener('resize', () => changed());      // the phone was turned
+  video.addEventListener('resize', () => { tune(true); changed(); });      // the phone was turned
   document.addEventListener('visibilitychange', () => {   // phones may stop the picture in the background
     if (document.hidden || !stream) return;
     if (stream.getVideoTracks()[0].readyState === 'ended') startCamera(); else video.play().catch(() => {});
@@ -134,23 +186,23 @@ export async function resumeCamera() {
 // Every frame of a take has the shape of its first. Says what is wrong with
 // the live picture, or ''.
 export function shapeProblem() {
-  const s = !S.take.empty && size(S.take.id(0));
-  if (!s || !source.width) return '';
-  const a = s.w / s.h, b = source.width / source.height;
-  if (Math.abs(a / b - 1) < .012) return '';
-  if (Math.abs(a * b - 1) < .05) return a > 1 ? 'TURN THE PHONE SIDEWAYS AGAIN' : 'HOLD THE PHONE UPRIGHT AGAIN';
-  return `THIS TAKE IS ${s.w}X${s.h}. CHANGE PICTURE SIZE`;
+  const s = !S.take.empty && size(S.take.id(0)), f = frameSize();
+  if (!s || !f.w) return '';
+  const a = s.w / s.h, b = f.w / f.h, same = (p, q) => Math.abs(p / q - 1) < .012;
+  if (same(a, b)) return '';
+  const name = Object.keys(RATIO).find((k) => same(a, RATIO[k]));
+  if (!name) return `THIS TAKE IS ${s.w}X${s.h}. CHANGE PICTURE SIZE`;
+  return set.crop === 'full' && Math.abs(a * b - 1) < .05 ? `TURN THE PHONE BACK, OR SET CROP TO ${name}` : `THIS TAKE IS ${name}. SET CROP TO ${name}`;
 }
 
 // The live picture as a canvas of its own, at the take's size, and mirrored if
 // the monitor is: what you see is what you get.
 export function grab(mirror) {
-  const s = (!S.take.empty && size(S.take.id(0))) || { w: source.width, h: source.height };
+  const s = (!S.take.empty && size(S.take.id(0))) || frameSize();
   const c = document.createElement('canvas');
   c.width = s.w; c.height = s.h;
   const x = c.getContext('2d', { alpha: false });
   x.imageSmoothingQuality = 'high';
-  if (mirror) { x.translate(c.width, 0); x.scale(-1, 1); }
-  x.drawImage(source.picture, 0, 0, c.width, c.height);
+  drawLive(x, 1, mirror);
   return c;
 }

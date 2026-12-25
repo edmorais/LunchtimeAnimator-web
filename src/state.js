@@ -8,12 +8,14 @@ const KEY = PREFIX + ':settings';
 // every setting, its default and what it may be; anything else in storage is ignored
 const SPEC = {
   tab: ['shoot', ['shoot', 'play', 'edit', 'camera', 'export']],
+  sideTab: ['capture', ['capture', 'shoot', 'play', 'edit', 'camera', 'export']],     // the same, for a phone held sideways
   onion: ['1', ['0', '1', '3', 'diff']], mix: [45, 0, 100], exp: [1, [1, 2, 3]],
   timer: [0, [0, 2, 5, 10]], interval: [3, 0.5, 15],
   fps: [12, [8, 12, 15, 24]], last: [12, 4, 48],
   loop: [false], ping: [false], autolive: [true],
   insert: ['end', ['end', 'head']],
   cam: ['any'], camOn: [false], card: [false],      // the camera last used, was it on, was the test card chosen
+  crop: ['full', ['full', '16:9', '4:3', '1:1', '9:16']],
   size: ['720', ['480', '720', '1080', 'max']], mirror: [false], guides: [false], osd: [true],
   fmt: ['mp4', ['png', 'jpg', 'mp4']], rate: ['med', ['low', 'med', 'high', 'custom']], mbps: [8, 1, 50],
   quality: ['high', ['high', 'lossless']], contrast: ['auto', ['auto', 'on', 'off']],
@@ -51,6 +53,7 @@ export const S = {
   ready: false,                      // the saved take is back; until then nothing may change it
   save: '',                          // '' all is saved | busy | failed | off: there is nowhere to save
   camera: false, starting: false,    // a camera is running, not the test card
+  side: false,                       // the layout for a phone held sideways, see layout()
   cams: [], camId: '',               // [{ id, name }], and the one in use
   source: 'TEST CARD',
   msg: '', msgBad: false, msgUntil: 0,

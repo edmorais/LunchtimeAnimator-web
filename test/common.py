@@ -21,7 +21,8 @@ def check(ok, what, got=None):
 def done(): sys.exit(1 if fails else 0)
 
 VIEWS = {'desk-1440x900': (1440, 900, 1, False), 'laptop-1280x720': (1280, 720, 1, False), 'tablet-820x1180': (820, 1180, 2, True),
-         'phone-390x844': (390, 844, 2, True), 'phone-land-844x390': (844, 390, 2, True), 'small-360x640': (360, 640, 2, True)}
+         'phone-390x844': (390, 844, 2, True), 'phone-land-844x390': (844, 390, 2, True), 'phone-bar-780x330': (780, 330, 2, True),
+         'small-360x640': (360, 640, 2, True)}
 READY = 'window.__lunchtime?.S.ready'
 def open_page(browser, url, view, **kw):
     w, h, dpr, touch = VIEWS[view]

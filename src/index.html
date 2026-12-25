@@ -70,7 +70,7 @@ try {
     <p class="strip-empty" id="stripEmpty">Your frames appear here. Press CAPTURE to take the first one.</p>
   </section>
 
-  <section class="transport" aria-label="Capture and transport">
+  <section class="transport" id="transport" aria-label="Capture and transport">
     <button class="key tall undo" data-act="UNDO" title="Undo (Z)"><svg><use href="#i-undo"/></svg><span>UNDO</span></button>
     <button class="key tall capture" data-act="CAPTURE" title="Capture a frame (Space)"><svg><use href="#i-rec"/></svg><span>CAPTURE</span></button>
     <button class="key tall delete" data-act="DELETE" title="Delete this frame (Backspace)"><svg><use href="#i-trash"/></svg><span>DELETE</span></button>
@@ -83,6 +83,7 @@ try {
   </section>
 
   <nav class="tabs" id="tabs" role="tablist" aria-label="Control pages">
+    <button class="tab" role="tab" id="tab-capture" data-tab="capture" aria-controls="transport">CAPTURE</button>
     <button class="tab" role="tab" id="tab-shoot" data-tab="shoot" aria-controls="p-shoot">SHOOT</button>
     <button class="tab" role="tab" id="tab-play" data-tab="play" aria-controls="p-play">PLAY</button>
     <button class="tab" role="tab" id="tab-edit" data-tab="edit" aria-controls="p-edit">EDIT</button>
@@ -147,6 +148,9 @@ try {
         <label class="lcd"><small>SOURCE</small><select id="source" aria-label="Camera"><option value="test">TEST CARD</option></select></label>
         <button class="key" data-act="CAMERA" id="btCam">START</button>
       </div>
+      <div class="field"><h3 id="l-crop">CROP</h3>
+        <div class="seg" role="group" aria-labelledby="l-crop" data-key="crop">
+          <button class="key" data-v="full">FULL</button><button class="key" data-v="16:9">16:9</button><button class="key" data-v="4:3">4:3</button><button class="key" data-v="1:1">1:1</button><button class="key" data-v="9:16">9:16</button></div></div>
       <div class="field"><h3 id="l-size">PICTURE SIZE</h3>
         <div class="seg" role="group" aria-labelledby="l-size" data-key="size">
           <button class="key" data-v="480">480</button><button class="key" data-v="720">720</button><button class="key" data-v="1080">1080</button><button class="key" data-v="max">MAX</button></div></div>

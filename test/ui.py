@@ -66,6 +66,19 @@ with sync_playwright() as p:
     pg.wait_for_function(T + "S.save === ''"); pg.reload(); pg.wait_for_function(READY); check(setting('fps') == 12 and setting('mix') == 45, 'damaged settings fall back to the defaults')
     pg.emulate_media(contrast='more'); pg.wait_for_timeout(700); check(pg.evaluate("document.documentElement.dataset.contrast") == 'more', 'AUTO follows the system')
     act('CONTRAST'); check(look() is None and setting('contrast') == 'off', 'the key overrides the system'); pg.emulate_media(contrast='no-preference')
+    # the crop saves the middle of the picture: at 1:1 the left edge falls on the test card's second bar
+    pg.evaluate(T + "action('NEWTAKE')"); pg.click('#askYes'); pg.click('[data-key="crop"] [data-v="1:1"]'); act('CAPTURE')
+    c = pg.evaluate("() => { const c = document.querySelector('.fr.on canvas'); return [c.width, c.height, ...c.getContext('2d').getImageData(3, 10, 1, 1).data]; }")
+    check(c[0] == c[1] and c[2] > 150 and c[3] > 150 and c[4] < 60, 'a 1:1 crop saves the middle of the picture', c); pg.click('[data-key="crop"] [data-v="full"]')
+    check('1:1' in pg.locator('#note').inner_text(), 'without the crop, the take says which one it needs', pg.locator('#note').inner_text()); act('UNDO'); act('UNDO')
+
+    # a phone held sideways
+    sd = open_page(b, url, 'phone-land-844x390'); vis = lambda q: sd.locator(q).is_visible()
+    check(sd.evaluate("document.getElementById('device').dataset.layout") == 'side' and vis('[data-act=CAPTURE]') and not vis('#panels'), 'a sideways phone opens on the CAPTURE page')
+    sd.click('[data-act=CAPTURE]'); sd.click('#tab-shoot'); check(vis('#p-shoot') and not vis('[data-act=CAPTURE]'), 'another tab takes the place of the keys')
+    sd.click('#screen'); check(sd.evaluate(T + 'S.take.size') == 2, 'where a tap on the picture still captures')
+    sd.focus('#tab-shoot'); sd.keyboard.press('ArrowUp'); check(vis('[data-act=CAPTURE]'), 'the arrows move along the upright tabs')
+    sd.set_viewport_size({'width': 390, 'height': 844}); sd.wait_for_timeout(200); check(vis('[data-act=CAPTURE]') and vis('#p-shoot') and not vis('#tab-capture'), 'held upright, the keys and the pages are both there'); check(not sd.errs, 'no errors on the phone', sd.errs); sd.context.close()
     pg.evaluate("for (let i = 0; i < 600; i++) window.__lunchtime.S.take.insert(1)"); pg.keyboard.press('End')
     check(pg.locator('.fr').count() < 40, 'a long take keeps the page light (%d of 600 frames drawn)' % pg.locator('.fr').count())
     check(not pg.errs, 'no errors on the page', pg.errs)
