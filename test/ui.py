@@ -75,6 +75,9 @@ with sync_playwright() as p:
     # a phone held sideways
     sd = open_page(b, url, 'phone-land-844x390'); vis = lambda q: sd.locator(q).is_visible()
     check(sd.evaluate("document.getElementById('device').dataset.layout") == 'side' and vis('[data-act=CAPTURE]') and not vis('#panels'), 'a sideways phone opens on the CAPTURE page')
+    touch = sd.evaluate("matchMedia('(hover: none) and (pointer: coarse)').matches"); check(touch or engine != 'chromium', 'the pretend phone counts as a touch device')
+    check(vis('#btHelp') != touch and pg.locator('#btHelp').is_visible(), 'the shortcuts have a key on a computer and none on a phone', (touch, vis('#btHelp')))
+    sd.keyboard.press('h'); check(vis('#help'), 'though H still opens them'); sd.keyboard.press('Escape')
     sd.click('[data-act=CAPTURE]'); sd.click('#tab-shoot'); check(vis('#p-shoot') and not vis('[data-act=CAPTURE]'), 'another tab takes the place of the keys')
     sd.click('#screen'); check(sd.evaluate(T + 'S.take.size') == 2, 'where a tap on the picture still captures')
     sd.focus('#tab-shoot'); sd.keyboard.press('ArrowUp'); check(vis('[data-act=CAPTURE]'), 'the arrows move along the upright tabs')
