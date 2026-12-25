@@ -15,6 +15,7 @@ export class Countdown {
 
 export class Lapse {
   last = null;                       // when the interval began; null while it waits
+  begin(now) { this.last = now; }
   wait() { this.last = null; }
   left(now, every) { return this.last === null ? every : Math.max(0, this.last + every - now); }
   // is it time? Late ones are dropped, not caught up, and the beat stays regular

@@ -20,7 +20,7 @@ let kept = null;
 export function refresh() {
   if (S.ready && S.take.order !== kept) { kept = S.take.order; save(); }
   if (!S.camera) S.adjust = false;
-  awake(S.camera || S.lapse || timer.on);
+  awake(S.camera || S.lapsing || timer.on);
   changed();
 }
 export function begin() {            // the saved take is in place, or there was none
@@ -29,8 +29,8 @@ export function begin() {            // the saved take is in place, or there was
   changed();
 }
 
-export function say(msg, bad = false, ms = 2600) {
-  S.msg = msg; S.msgBad = bad; S.msgUntil = performance.now() + ms;
+export function say(msg, bad = false, ms = 2600, big = false) {
+  S.msg = msg; S.msgBad = bad; S.msgBig = big; S.msgUntil = performance.now() + ms;
   changed();
 }
 
@@ -88,16 +88,25 @@ function shoot(quiet = false) {
   edited(); flash();
   if (!quiet) say(n > 1 ? `CAPTURED X${n}` : 'CAPTURED');
 }
+// CAPTURE with the time-lapse chosen: the first frame now, the others by the clock
+function startLapse() {
+  if (S.starting || !source.width || shapeProblem()) return shoot();     // it says why not
+  withCamera = S.camera; S.lapsing = true;
+  shoot(true); lapse.begin(performance.now());
+  say(`A FRAME EVERY ${set.interval.toFixed(1)} S. PRESS STOP TO END`, false, 4000, true);
+  setTimeout(() => { if (S.lapsing && !isAwake()) say('KEEP THE SCREEN ON: IT MAY SLEEP', true, 7000); }, 4000);
+}
+const fire = () => (S.lapse ? startLapse() : shoot());
 function shutter(now) {
   const away = now - ticked > 2000;  // the page was hidden, or the device slept
   ticked = now;
   if (timer.on && (away || S.mode !== 'live')) { timer.stop(); say('TIMER STOPPED'); }
   const count = timer.left(now);
-  if (timer.done(now)) { S.count = 0; shoot(); refresh(); }
+  if (timer.done(now)) { S.count = 0; fire(); refresh(); }
   else if (count !== S.count) { S.count = count; changed(); }
 
-  if (!S.lapse) { S.lapseLeft = null; return; }
-  if (S.save === 'failed') { S.lapse = false; say('TIME-LAPSE STOPPED: NOT SAVED', true, 7000); return refresh(); }
+  if (!S.lapsing) { S.lapseLeft = null; return; }
+  if (S.save === 'failed') { S.lapse = S.lapsing = false; say('TIME-LAPSE STOPPED: NOT SAVED', true, 7000); return refresh(); }
   const every = set.interval * 1000;
   if (away || S.mode !== 'live' || timer.on || asking() || S.starting || (withCamera && !S.camera && !set.card) || shapeProblem()) { lapse.wait(); S.lapseLeft = null; return; }
   if (unfinished() < 4 && lapse.due(now, every)) { shoot(true); refresh(); }
@@ -116,7 +125,8 @@ const later = (what) => () => say(what + ' COMES IN A LATER STAGE');
 const A = {
   CAPTURE() {
     if (timer.on) { timer.stop(); S.count = 0; return say('TIMER STOPPED'); }
-    if (!set.timer || S.starting || shapeProblem()) return shoot();
+    if (S.lapsing) { S.lapsing = false; return say('TIME-LAPSE STOPPED. CAPTURE STARTS IT AGAIN', false, 4000, true); }
+    if (!set.timer || S.starting || shapeProblem()) return fire();
     if (S.mode !== 'live') live();
     const now = performance.now();
     timer.start(now, set.timer); S.count = timer.left(now);
@@ -176,12 +186,10 @@ const A = {
   PLAY() { S.mode === 'play' ? stop() : play(0, S.take.size - 1); },
   PLAYLAST() { play(S.take.size - set.last, S.take.size - 1); },
   LAPSE() {
-    S.lapse = !S.lapse; lapse.wait();
+    S.lapse = !S.lapse; S.lapsing = false;
     if (!S.lapse) return say('TIME-LAPSE OFF');
-    withCamera = S.camera;
     if (S.mode !== 'live') live();
-    say(`A FRAME EVERY ${set.interval.toFixed(1)} S`);
-    setTimeout(() => { if (S.lapse && !isAwake()) say('KEEP THE SCREEN ON: IT MAY SLEEP', true, 7000); }, 1500);
+    say('TIME-LAPSE READY. PRESS CAPTURE TO START', false, 6000, true);
   },
   ADJUST() {
     if (S.adjust) { S.adjust = false; return; }

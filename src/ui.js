@@ -343,20 +343,20 @@ export function sync() {
   drawAdjust();
   $('btRemote').textContent = set.remote ? 'REMOTE: ' + keyName(set.remote) : 'SET REMOTE KEY';
   $('count').hidden = !S.count; $('count').textContent = S.count || '';
-  $('capLabel').textContent = S.count ? 'CANCEL' : 'CAPTURE'; $('capIcon').setAttribute('href', S.count ? '#i-stop' : '#i-rec');
+  $('capLabel').textContent = S.count ? 'CANCEL' : S.lapsing ? 'STOP' : 'CAPTURE'; $('capIcon').setAttribute('href', S.count || S.lapsing ? '#i-stop' : '#i-rec');
   const left = S.msgUntil - performance.now(), msg = $('rdMsg'), text = left > 0 ? S.msg : '';
   if (msg.textContent !== text) msg.textContent = text;
   msg.classList.toggle('bad', S.msgBad);
   // trouble is also written over the picture: on a phone the display has no room for it
-  const note = (S.msgBad && text) || (S.mode === 'live' && S.ready && shapeProblem()) || '';
-  $('note').hidden = !note; $('note').textContent = note;
+  const note = (S.msgBad && text) || (S.mode === 'live' && S.ready && shapeProblem()) || (S.msgBig && text) || '';
+  $('note').hidden = !note; $('note').textContent = note; $('note').classList.toggle('info', !!note && !S.msgBad && note === S.msg);
   clearTimeout(msgT);
   if (left > 0) msgT = setTimeout(sync, left + 20);
 
   const playing = S.mode === 'play';
   $('playIcon').setAttribute('href', playing ? '#i-stop' : '#i-play');
   $('playLabel').textContent = playing ? 'STOP' : 'PLAY';
-  $('screen').setAttribute('aria-label', S.mode === 'live' ? 'Live picture. Click to capture a frame.' : playing ? 'Playing. Click to stop.' : `Frame ${t.head + 1} of ${t.size}. Click to go back to the live picture.`);
+  $('screen').setAttribute('aria-label', S.mode === 'live' ? `Live picture. Click to ${S.lapsing ? 'stop the time-lapse' : S.lapse ? 'start the time-lapse' : 'capture a frame'}.` : playing ? 'Playing. Click to stop.' : `Frame ${t.head + 1} of ${t.size}. Click to go back to the live picture.`);
   if (aspect() !== shape) { shape = aspect(); layout(); }
   drawHead();
 }

@@ -50,7 +50,8 @@ export const S = {
   mode: 'live',                      // live | review | play
   take: new Take(),
   flip: false,                       // FLIP held: show the last frame in place of the live picture
-  lapse: false, lapseLeft: null,     // time-lapse on; seconds to the next frame, or null while it waits
+  lapse: false, lapsing: false,      // time-lapse chosen: CAPTURE starts it; and running
+  lapseLeft: null,                   // seconds to its next frame, or null while it waits
   count: 0,                          // the self-timer: seconds left
   adjust: false,                     // the camera's adjustments are open
   ready: false,                      // the saved take is back; until then nothing may change it
@@ -59,5 +60,5 @@ export const S = {
   side: false,                       // the layout for a phone held sideways, see layout()
   cams: [], camId: '',               // [{ id, name }], and the one in use
   source: 'TEST CARD',
-  msg: '', msgBad: false, msgUntil: 0,
+  msg: '', msgBad: false, msgBig: false, msgUntil: 0,     // bad: trouble; big: also written over the picture
 };
