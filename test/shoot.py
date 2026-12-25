@@ -4,7 +4,7 @@ Chromium and Firefox bring a pretend camera. WebKit has none here, so there it
 is the saved take that is tested, with the test card."""
 import sys
 from playwright.sync_api import sync_playwright
-from common import serve, check, done, open_page, READY
+from common import serve, check, done, open_page, until, READY
 engine = sys.argv[1] if len(sys.argv) > 1 else 'chromium'
 url = serve()
 T = 'window.__lunchtime.'
@@ -49,7 +49,7 @@ with sync_playwright() as p:
     pg.click('.fr >> nth=1'); pg.wait_for_timeout(150); was = pg.evaluate(SPOT); o = order()
     back(); check(order() == o, 'after a reload the take is back', order())
     if engine == 'chromium': check(S('camera'), 'and the camera carries on by itself')
-    pg.click('.fr >> nth=1'); pg.wait_for_timeout(500); now = pg.evaluate(SPOT)
+    pg.click('.fr >> nth=1'); until(pg, "import('./frames.js').then((f) => { const t = window.__lunchtime.S.take; return f.ready(t.id(t.head)); })"); pg.wait_for_timeout(100); now = pg.evaluate(SPOT)
     check(near(was, now), 'with the same pictures in it', (was, now))
     act('LIVE'); pg.keyboard.press('Space'); saved(); check(len(set(order())) == 4, 'new frames never reuse an old number', order())
     pg.keyboard.press('Backspace'); saved(); check(len(pg.evaluate(DB)['ids']) == 4, 'a deleted picture stays while UNDO can bring it back')
@@ -70,7 +70,7 @@ with sync_playwright() as p:
     # more frames than fit decoded in memory: 1 second apart is not needed, only different pictures
     if engine == 'chromium':
         pg.evaluate("async () => { for (let i = 0; i < 90; i++) { window.__lunchtime.action('CAPTURE'); await new Promise((r) => setTimeout(r, 12)); } }"); saved()
-        pg.keyboard.press('End'); pg.wait_for_timeout(200); pg.keyboard.press('Home'); pg.wait_for_timeout(400); a = pg.evaluate(SPOT)
+        pg.keyboard.press('End'); pg.wait_for_timeout(200); pg.keyboard.press('Home'); until(pg, "import('./frames.js').then((f) => { const t = window.__lunchtime.S.take; return f.ready(t.id(t.head)); })"); pg.wait_for_timeout(100); a = pg.evaluate(SPOT)
         sharp = pg.evaluate("async () => { const { ready } = await import('./frames.js'); const o = window.__lunchtime.S.take.order; return [ready(o[0]), o.filter(ready).length, o.length]; }")
         check(sharp[0] and sharp[1] < sharp[2], 'a long take keeps only part of itself in memory (%d of %d), and fetches the rest' % (sharp[1], sharp[2]), sharp); act('LIVE')
 
@@ -106,7 +106,7 @@ with sync_playwright() as p:
         ph = open_page(b, url, 'phone-390x844'); Q = lambda k: ph.evaluate(T + 'S.' + k)
         ph.evaluate("""() => { const c = window.__c = document.createElement('canvas'); c.width = 720; c.height = 1280; const x = c.getContext('2d');
           setInterval(() => { x.fillStyle = '#' + (Math.random() * 4095 | 0).toString(16).padStart(3, '0'); x.fillRect(0, 0, c.width, c.height); }, 40); navigator.mediaDevices.getUserMedia = async () => c.captureStream(30); }""")
-        ph.click('#btCall'); ph.wait_for_function(T + 'S.camera'); ph.wait_for_timeout(300); r = ph.locator('#screen').bounding_box()
+        ph.click('#btCall'); ph.wait_for_function(T + 'S.camera'); until(ph, "(() => { const r = document.getElementById('screen').getBoundingClientRect(); return Math.abs(r.width / r.height / (720 / 1280) - 1) < .02; })()"); r = ph.locator('#screen').bounding_box()
         check(abs(r['width'] / r['height'] - 720 / 1280) < .02 and r['height'] > 280, 'an upright phone gives an upright monitor', r); q = ph.evaluate("[document.querySelector('.display').scrollHeight - document.querySelector('.display').clientHeight, document.getElementById('panels').clientHeight]"); check(q[0] <= 0 and q[1] >= 100, 'and nothing is squeezed for it', q); ph.click('[data-act=CAPTURE]')
         ph.wait_for_timeout(300); ph.screenshot(path='shots/phone-upright.png')
         ph.evaluate("() => { window.__c.width = 1280; window.__c.height = 720; }"); ph.wait_for_function("document.getElementById('cam').videoWidth === 1280"); ph.click('[data-act=CAPTURE]')
@@ -114,7 +114,7 @@ with sync_playwright() as p:
         # a wide film from an upright phone, and turning it no longer matters
         last = "async () => { const { size } = await import('./frames.js'); const o = window.__lunchtime.S.take.order, e = size(o.at(-1)); return [e.w, e.h]; }"
         ph.evaluate("() => { window.__c.width = 720; window.__c.height = 1280; const t = document.getElementById('cam').srcObject.getVideoTracks()[0]; t.applyConstraints = async (c) => { window.__asked = c; }; }"); ph.wait_for_function("document.getElementById('cam').videoWidth === 720")
-        ph.evaluate(T + "action('NEWTAKE')"); ph.click('#askYes'); ph.click('#tab-camera'); ph.click('[data-key="crop"] [data-v="16:9"]'); ph.wait_for_timeout(200); r = ph.locator('#screen').bounding_box()
+        ph.evaluate(T + "action('NEWTAKE')"); ph.click('#askYes'); ph.click('#tab-camera'); ph.click('[data-key="crop"] [data-v="16:9"]'); until(ph, "(() => { const r = document.getElementById('screen').getBoundingClientRect(); return Math.abs(r.width / r.height / (16 / 9) - 1) < .02; })()"); r = ph.locator('#screen').bounding_box()
         check(abs(r['width'] / r['height'] - 16 / 9) < .02, 'CROP 16:9 gives an upright phone a wide monitor', r)
         a = ph.evaluate('window.__asked'); check(a and a['height']['ideal'] >= 1280 and a['width']['ideal'] >= 2275, 'and asks the camera for a larger picture, to stay sharp', a)
         ph.click('[data-act=CAPTURE]'); check(ph.evaluate(last) == [720, 404], 'the frame has the shape of the crop', ph.evaluate(last)); ph.screenshot(path='shots/phone-crop.png')

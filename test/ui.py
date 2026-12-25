@@ -1,7 +1,7 @@
 """Uses the page the way a person would, by click and by key.   python test/ui.py [chromium|firefox|webkit]"""
 import sys
 from playwright.sync_api import sync_playwright
-from common import serve, check, done, open_page, READY
+from common import serve, check, done, open_page, until, READY
 engine = sys.argv[1] if len(sys.argv) > 1 else 'chromium'
 url = serve()
 T = 'window.__lunchtime.'
@@ -64,7 +64,7 @@ with sync_playwright() as p:
     pg.wait_for_function(T + "S.save === ''"); pg.reload(); pg.wait_for_function(READY); check(pg.evaluate("document.documentElement.dataset.contrast") == 'more' and setting('onion') == 'diff', 'settings survive a reload')
     pg.evaluate("localStorage.setItem('lunchtime-animator:settings', '{\"fps\":999,\"mix\":\"x\",\"nope\":1,\"contrast\":\"auto\"}')")
     pg.wait_for_function(T + "S.save === ''"); pg.reload(); pg.wait_for_function(READY); check(setting('fps') == 12 and setting('mix') == 45, 'damaged settings fall back to the defaults')
-    pg.emulate_media(contrast='more'); pg.wait_for_timeout(700); check(pg.evaluate("document.documentElement.dataset.contrast") == 'more', 'AUTO follows the system')
+    pg.emulate_media(contrast='more'); until(pg, "document.documentElement.dataset.contrast === 'more'"); check(pg.evaluate("document.documentElement.dataset.contrast") == 'more', 'AUTO follows the system')
     act('CONTRAST'); check(look() is None and setting('contrast') == 'off', 'the key overrides the system'); pg.emulate_media(contrast='no-preference')
     # the crop saves the middle of the picture: at 1:1 the left edge falls on the test card's second bar
     pg.evaluate(T + "action('NEWTAKE')"); pg.click('#askYes'); pg.click('[data-key="crop"] [data-v="1:1"]'); act('CAPTURE')
@@ -78,7 +78,7 @@ with sync_playwright() as p:
     sd.click('[data-act=CAPTURE]'); sd.click('#tab-shoot'); check(vis('#p-shoot') and not vis('[data-act=CAPTURE]'), 'another tab takes the place of the keys')
     sd.click('#screen'); check(sd.evaluate(T + 'S.take.size') == 2, 'where a tap on the picture still captures')
     sd.focus('#tab-shoot'); sd.keyboard.press('ArrowUp'); check(vis('[data-act=CAPTURE]'), 'the arrows move along the upright tabs')
-    sd.set_viewport_size({'width': 390, 'height': 844}); sd.wait_for_timeout(200); check(vis('[data-act=CAPTURE]') and vis('#p-shoot') and not vis('#tab-capture'), 'held upright, the keys and the pages are both there'); check(not sd.errs, 'no errors on the phone', sd.errs); sd.context.close()
+    sd.set_viewport_size({'width': 390, 'height': 844}); until(sd, "document.getElementById('device').dataset.layout === 'port'"); check(vis('[data-act=CAPTURE]') and vis('#p-shoot') and not vis('#tab-capture'), 'held upright, the keys and the pages are both there'); check(not sd.errs, 'no errors on the phone', sd.errs); sd.context.close()
     pg.evaluate("for (let i = 0; i < 600; i++) window.__lunchtime.S.take.insert(1)"); pg.keyboard.press('End')
     check(pg.locator('.fr').count() < 40, 'a long take keeps the page light (%d of 600 frames drawn)' % pg.locator('.fr').count())
     check(not pg.errs, 'no errors on the page', pg.errs)

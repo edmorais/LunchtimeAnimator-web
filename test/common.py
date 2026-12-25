@@ -18,6 +18,11 @@ def check(ok, what, got=None):
     global fails
     print(('  PASS  ' if ok else '  FAIL  ') + what + ('' if ok or got is None else '   got: %r' % (got,)))
     if not ok: fails += 1
+def until(page, js, ms=8000):
+    """Waits for the page to get there, however slow the machine; the check that follows says if it never did."""
+    try: page.wait_for_function(js, timeout=ms)
+    except Exception as e:
+        if 'Timeout' not in type(e).__name__: raise
 def done(): sys.exit(1 if fails else 0)
 
 VIEWS = {'desk-1440x900': (1440, 900, 1, False), 'laptop-1280x720': (1280, 720, 1, False), 'tablet-820x1180': (820, 1180, 2, True),
