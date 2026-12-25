@@ -253,6 +253,9 @@ button, select { font: inherit; color: inherit; }
 .fader input::-moz-range-progress { height: 10px; border-radius: var(--r); background: var(--fill); }
 .fader input::-moz-range-thumb { width: 18px; height: 24px; border-radius: var(--r); border: var(--bw) solid var(--edge);
   background: linear-gradient(var(--vfd), var(--vfd)) center / 2px 13px no-repeat, var(--shade) #434c59; box-shadow: var(--raised); }
+/* under a finger the row is the control, see bindFaders() */
+@media (hover: none) and (pointer: coarse) { .fader { touch-action: pan-y; user-select: none; -webkit-user-select: none; } .fader input { pointer-events: none; } }
+.fader.held input { outline: 2px solid var(--vfd); outline-offset: 1px; border-radius: var(--r); }
 .fader input:focus-visible { outline: 2px solid var(--vfd); outline-offset: 1px; border-radius: var(--r); }
 
 /* the camera's adjustments, in place of the other camera settings (with every panel open: of the whole column) */
@@ -264,7 +267,7 @@ button, select { font: inherit; color: inherit; }
 #btRemote { overflow: hidden; text-overflow: ellipsis; }
 
 /* the jog: a ribbed wheel seen from its edge; drag it sideways */
-.jog { position: relative; height: max(36px, var(--tap)); overflow: hidden; border-radius: var(--r); border: var(--bw) solid var(--edge); background: #2b323c; box-shadow: var(--sunk); cursor: ew-resize; touch-action: none; }
+.jog { position: relative; height: max(36px, var(--tap)); overflow: hidden; border-radius: var(--r); border: var(--bw) solid var(--edge); background: #2b323c; box-shadow: var(--sunk); cursor: ew-resize; touch-action: pan-y; }
 .jog-in { position: absolute; inset: 0; background: repeating-linear-gradient(90deg, #4b5564 0 2px, #20262e 2px 9px, #14181d 9px 12px); background-position-x: var(--jx, 0px); }
 .jog::after { content: ""; position: absolute; inset: 0; background: linear-gradient(90deg, rgba(5,6,8,.92), transparent 32%, rgba(255,255,255,.1) 50%, transparent 68%, rgba(5,6,8,.92)); }
 

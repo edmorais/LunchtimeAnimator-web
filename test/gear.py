@@ -68,6 +68,16 @@ with sync_playwright() as p:
         def start(): ph.evaluate(T + "action('CAMERA')"); ph.wait_for_function(T + 'S.camera')
         start(); check(ph.evaluate('__locks') == 1, 'a running camera keeps the screen on', ph.evaluate('__locks')); ph.click('#tab-camera'); ph.click('#btAdjust'); until(ph, "document.querySelectorAll('.adj').length === 7")
         check(ph.locator('.adj').count() == 7 and not ph.is_visible('#p-camera'), 'ADJUST shows what the camera offers, though it tells late', ph.locator('.adj').count()); check(text('exposureTime') == 'AUTO' and text('colorTemperature') == 'AUTO' and text('zoom') == '1.0X', 'and how it is set', (text('exposureTime'), text('zoom')))
+        # a finger on the faders: scrolling over them or touching them changes nothing, only a drag sideways does
+        cdp = ph.context.new_cdp_session(ph); look = lambda: ph.evaluate("[...document.querySelectorAll('.adj input')].map((f) => f.value)"); down = lambda: ph.evaluate("document.getElementById('panels').scrollTop")
+        def swipe(q, dx, dy, at=.7):
+            r = ph.locator(q).bounding_box(); x, y = r['x'] + r['width'] * at, r['y'] + r['height'] / 2; go = lambda t, *pt: cdp.send('Input.dispatchTouchEvent', {'type': t, 'touchPoints': [dict(x=pt[0], y=pt[1])] if pt else []})
+            go('touchStart', x, y)
+            for k in range(1, 11): (dx or dy) and go('touchMove', x + dx * k / 10, y + dy * k / 10); ph.wait_for_timeout(16)
+            go('touchEnd'); ph.wait_for_timeout(350)
+        was = look(); swipe(row('iso') + 'input', 0, -120); check(look() == was and down() > 60, 'scrolling with a finger on a fader scrolls, and changes nothing', (was, look(), down()))
+        swipe(row('zoom') + 'input', 14, 110); check(look() == was, 'nor does a slanted scroll', (was, look())); ph.evaluate("document.getElementById('panels').scrollTop = 0"); swipe(row('iso') + 'input', 0, 0); check(look() == was, 'nor a tap', (was, look()))
+        swipe(row('exposureCompensation') + 'input', 60, 4, .2); v = look(); check(v[2] != was[2] and v[:2] + v[3:] == was[:2] + was[3:] and 500 < float(v[2]) < 750, 'a drag sideways moves that fader, by as much as the finger', (was, v)); ph.click('#btRevert'); waits('exposureCompensation', 0)
         size = (now('width'), now('height')); ph.click(row('exposureTime') + '.key'); waits('exposureMode', 'manual'); check(now('exposureMode') == 'manual' and now('exposureTime') == 166 and now('iso') == 200, 'AUTO off keeps the light as it is', (now('exposureTime'), now('iso'))); check(text('exposureTime') == '1/60 S', 'and says the time', text('exposureTime'))
         slide('colorTemperature', 500); waits('whiteBalanceMode', 'manual'); check(now('whiteBalanceMode') == 'manual' and 4850 <= now('colorTemperature') <= 4950 and now('exposureMode') == 'manual', 'a fader takes white balance off AUTO, and exposure stays', (now('colorTemperature'), now('exposureMode')))
         for v in range(0, 1001, 100): slide('exposureTime', v)

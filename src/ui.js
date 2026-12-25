@@ -80,6 +80,37 @@ function holdToRepeat(b, fn) {
   b.addEventListener('contextmenu', (e) => e.preventDefault());
 }
 
+// ================================================================== faders under a finger
+// A native slider jumps to the finger as soon as it is touched, so scrolling the
+// panel changed settings. On a touch screen the slider itself takes no touches
+// (app.css) and its row does this instead: a drag sideways moves the fader by as
+// much as the finger, from anywhere on the row; up, down or a tap does nothing.
+function bindFaders() {
+  const panels = $('panels');
+  let g = null;                      // { id, x, y, row, input, from, on }
+  const put = (v) => { g.input.value = v; g.input.dispatchEvent(new Event('input', { bubbles: true })); };
+  const end = () => { g?.row.classList.remove('held'); g = null; };
+  panels.addEventListener('pointerdown', (e) => {
+    const row = e.target.closest('.fader'), input = row?.querySelector('input');
+    if (g || !input || e.target === input) return;      // with a mouse the slider works by itself
+    g = { id: e.pointerId, x: e.clientX, y: e.clientY, row, input, from: Number(input.value), on: false };
+  });
+  panels.addEventListener('pointermove', (e) => {
+    if (e.pointerId !== g?.id) return;
+    const dx = e.clientX - g.x, dy = e.clientY - g.y;
+    if (!g.on) {
+      if (Math.hypot(dx, dy) < 10) return;
+      if (Math.abs(dx) < 1.5 * Math.abs(dy)) return end();      // scrolling
+      g.on = true; g.x = e.clientX;  // from here, so it doesn't jump
+      g.row.setPointerCapture(e.pointerId); g.row.classList.add('held');
+      return;
+    }
+    put(g.from + dx / (g.input.offsetWidth - 20) * (g.input.max - g.input.min));
+  });
+  panels.addEventListener('pointerup', (e) => { if (e.pointerId === g?.id) end(); });
+  panels.addEventListener('pointercancel', (e) => { if (e.pointerId !== g?.id) return; if (g.on) put(g.from); end(); });    // it was a scroll after all
+}
+
 // ================================================================== the jog
 function bindJog() {
   const jog = $('jog'), STEP = 12;
@@ -368,7 +399,7 @@ export function layout() {
 }
 
 export function startUI() {
-  bind(); bindJog(); bindDrag();
+  bind(); bindFaders(); bindJog(); bindDrag();
   const names = { ' ': 'Space' };
   $('helpKeys').replaceChildren(...KEYS.map(([keys, text]) => {
     const row = document.createElement('div'), k = document.createElement('dt'), v = document.createElement('dd');
