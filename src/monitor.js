@@ -1,18 +1,18 @@
 // The monitor: live picture or frame, onion skin, guides, and the text over it.
 import { S, set } from './state.js';
-import { source } from './camera.js';
-import { picture } from './frames.js';
+import { source, shapeProblem } from './camera.js';
+import { picture, size, ready, ahead } from './frames.js';
 import { pad, timecode } from './take.js';
 
 const $ = (id) => document.getElementById(id);
 const box = $('monitor'), cv = $('screen'), ctx = cv.getContext('2d', { alpha: false });
 let diff = null;                     // scratch canvas for DIFF
 
-const shown = () => {                // the frame on screen, or null for the live picture
-  const t = S.take;
-  return !t.empty && (S.mode !== 'live' || S.flip) ? picture(t.id(t.head)) || null : null;
-};
-export function aspect() { const p = shown() || source; return p.width / p.height || 4 / 3; }
+const shown = () => (!S.take.empty && (S.mode !== 'live' || S.flip) ? S.take.id(S.take.head) : null);   // the frame on screen, or null for the live picture
+export function aspect() {
+  const id = shown(), s = id !== null && size(id);
+  return (s ? s.w / s.h : source.width / source.height) || 16 / 9;
+}
 
 // Fits the canvas into the monitor, in whole device pixels.
 let fitted = '';
@@ -45,7 +45,7 @@ function drawOnion() {
   const t = S.take, mix = set.mix / 100;
   if (set.onion === 'diff') {        // what changed since the last frame; the rest goes black
     const g = picture(t.id(t.head));
-    if (!g) return;
+    if (!g || !ready(t.id(t.head))) return;      // the thumbnail would differ everywhere
     diff ||= document.createElement('canvas').getContext('2d', { alpha: false });
     if (diff.canvas.width !== cv.width || diff.canvas.height !== cv.height) { diff.canvas.width = cv.width; diff.canvas.height = cv.height; }
     put(source.picture, 1, set.mirror, diff);
@@ -96,14 +96,18 @@ function drawOsd(now) {
     $(id).replaceChildren(...lines.map((s) => { const e = document.createElement('span'); e.textContent = s; return e; }));
 }
 
+let near = null;                     // whose neighbours have been read ahead
 export function draw(now) {
   source.update?.(now);
   fit();
-  const f = shown();
-  if (f) put(f);
-  else {
+  const id = shown();
+  if (id !== null) {
+    const f = picture(id);
+    if (f) put(f);                   // if not, what was there stays a moment longer
+    if (id !== near) { near = id; const { head, order } = S.take; ahead([order[head - 1], order[head + 1], order[head + 2]]); }
+  } else if (source.width) {
     put(source.picture, 1, set.mirror);
-    if (set.onion !== '0' && !S.take.empty) drawOnion();
+    if (set.onion !== '0' && !S.take.empty && !shapeProblem()) drawOnion();
   }
   if (set.guides && S.mode !== 'play') drawGuides();
   drawOsd(now);

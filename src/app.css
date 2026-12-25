@@ -83,7 +83,7 @@ button, select { font: inherit; color: inherit; }
 
 .device[data-layout="port"] {
   max-width: 900px; height: max(calc(100dvh - 16px), 660px);
-  grid-template: "top" auto "mon" var(--mh) "film" auto "trans" auto "tabs" auto "panels" minmax(120px, 1fr) / minmax(0, 1fr);
+  grid-template: "top" max-content "mon" var(--mh) "film" max-content "trans" max-content "tabs" max-content "panels" minmax(110px, 1fr) / minmax(0, 1fr);
 }
 .device[data-layout="land"] {
   max-width: 1500px; height: calc(100dvh - 16px);
@@ -120,7 +120,7 @@ button, select { font: inherit; color: inherit; }
 .rd-main, .rd-sub { display: flex; align-items: baseline; gap: 12px; min-width: 0; overflow: hidden; }
 #rdMode { color: var(--accent); font-weight: 400; text-shadow: 0 0 7px color-mix(in srgb, var(--accent) 40%, transparent); }
 .anns { margin-left: auto; display: flex; gap: 8px; font-family: var(--f-label); font-size: 10px; font-weight: 600; letter-spacing: .1em; }
-.anns i { font-style: normal; opacity: .28; } .anns i.on { opacity: 1; }
+.anns i { font-style: normal; opacity: .28; } .anns i.on { opacity: 1; } .anns i.bad { color: var(--live); }
 .rd-msg { overflow: hidden; text-overflow: ellipsis; min-width: 0; }
 .rd-msg.bad { color: var(--live); }
 .rd-count { grid-row: 1 / span 2; grid-column: 2; display: flex; align-items: center; gap: 7px; }
@@ -140,6 +140,12 @@ button, select { font: inherit; color: inherit; }
 .osd-tl { left: 2.5%; top: 3.500%; } .osd-tl span:first-child { color: var(--accent); }
 .osd-tr { right: 2.5%; top: 3.500%; } .osd > .osd-tr { align-items: flex-end; }
 .osd-bl { left: 2.5%; bottom: 3.500%; max-width: 95%; }
+/* over the picture: what went wrong, in full, and the key that starts the camera */
+.call { position: absolute; left: 0; right: 0; bottom: 12%; display: flex; flex-direction: column; align-items: center; gap: 10px; pointer-events: none; }
+.note { max-width: min(90%, 420px); padding: 9px 14px; border-radius: var(--r); background: rgba(0,0,0,.88); color: #fff; border-left: 4px solid var(--live); font-size: 14px; font-weight: 600; line-height: 1.35; text-wrap: balance; }
+.call .key { pointer-events: auto; min-height: 48px; padding: 0 20px; gap: 10px; font-size: 13px; box-shadow: 0 2px 14px rgba(0,0,0,.55); }
+.call svg { width: 22px; height: 22px; }
+#cam { position: absolute; left: 0; bottom: 0; width: 2px; height: 2px; opacity: 0; pointer-events: none; }   /* phones only play a video that is in the page */
 .flash { position: absolute; inset: 0; background: #fff; opacity: 0; pointer-events: none; }
 
 /* ------------------------------------------------------------ the filmstrip */
@@ -249,8 +255,10 @@ button, select { font: inherit; color: inherit; }
 /* ------------------------------------------------------------ dialogs */
 .sheet { width: min(640px, calc(100vw - 32px)); max-height: calc(100dvh - 32px); padding: 18px; border-radius: var(--r-case); border: var(--bw) solid #465063; background: #171b21; color: var(--ink); box-shadow: 0 30px 80px rgba(0,0,0,.8); }
 .sheet::backdrop { background: rgba(4,6,8,.72); }
+.sheet.small { width: min(440px, calc(100vw - 32px)); } .sheet p { font-size: 14px; font-weight: 500; line-height: 1.5; }
+.sheet:modal { overscroll-behavior: contain; } .sheet::backdrop { overflow: hidden; overscroll-behavior: contain; }
 .sheet h2 { font-size: 14px; letter-spacing: .2em; margin-bottom: 14px; }
-.sheet form { margin-top: 16px; display: flex; justify-content: flex-end; } .sheet .key { min-width: 110px; }
+.sheet form { margin-top: 16px; display: flex; justify-content: flex-end; gap: 8px; } .sheet .key { min-width: 110px; }
 .keys { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 250px), 1fr)); gap: 5px 22px; font-size: 14px; font-weight: 500; }
 .keys div { display: flex; gap: 10px; align-items: baseline; } .keys dt { flex: none; width: 92px; font-weight: 700; color: var(--vfd); }
 

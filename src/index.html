@@ -60,7 +60,9 @@ try {
       <div class="osd-tr" id="osdTR"></div>
       <div class="osd-bl" id="osdBL"></div>
     </div>
+    <div class="call"><p class="note" id="note" hidden aria-hidden="true"></p><button class="key" id="btCall" data-act="CAMERA"><svg><use href="#i-live"/></svg><span id="callText">START CAMERA</span></button></div>
     <div class="flash" id="flash"></div>
+    <video id="cam" playsinline muted aria-hidden="true" tabindex="-1"></video>
   </section>
 
   <section class="film" aria-label="Filmstrip">
@@ -182,6 +184,18 @@ try {
   <h2 id="h-help">KEYBOARD SHORTCUTS</h2>
   <dl class="keys" id="helpKeys"></dl>
   <form method="dialog"><button class="key main">CLOSE</button></form>
+</dialog>
+
+<dialog class="sheet small" id="ask" aria-labelledby="h-ask" aria-describedby="askText">
+  <h2 id="h-ask"></h2>
+  <p id="askText"></p>
+  <form method="dialog"><button class="key" value="no" id="askNo" autofocus></button><button class="key" value="yes" id="askYes"></button></form>
+</dialog>
+
+<dialog class="sheet small" id="elsewhere" aria-labelledby="h-else" aria-describedby="elseText">
+  <h2 id="h-else">OPEN IN ANOTHER WINDOW</h2>
+  <p id="elseText">Lunchtime Animator is already open in another window or tab. Only one can work on the take at a time.</p>
+  <form method="dialog"><button class="key" type="button" id="takeOver" autofocus>USE IT HERE</button></form>
 </dialog>
 </body>
 </html>

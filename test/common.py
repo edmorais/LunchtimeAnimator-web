@@ -22,6 +22,7 @@ def done(): sys.exit(1 if fails else 0)
 
 VIEWS = {'desk-1440x900': (1440, 900, 1, False), 'laptop-1280x720': (1280, 720, 1, False), 'tablet-820x1180': (820, 1180, 2, True),
          'phone-390x844': (390, 844, 2, True), 'phone-land-844x390': (844, 390, 2, True), 'small-360x640': (360, 640, 2, True)}
+READY = 'window.__lunchtime?.S.ready'
 def open_page(browser, url, view, **kw):
     w, h, dpr, touch = VIEWS[view]
     if browser.browser_type.name != 'firefox': kw['is_mobile'] = touch
@@ -29,5 +30,5 @@ def open_page(browser, url, view, **kw):
     pg = ctx.new_page(); pg.errs = []
     pg.on('pageerror', lambda e: pg.errs.append(str(e)))
     pg.on('console', lambda m: pg.errs.append(m.text) if m.type == 'error' else None)
-    pg.goto(url); pg.wait_for_function('window.__lunchtime && document.fonts.status === "loaded"')
+    pg.goto(url); pg.wait_for_function(READY + ' && document.fonts.status === "loaded"')
     return pg

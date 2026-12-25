@@ -3,7 +3,8 @@
 import { S, set, highContrast } from './state.js';
 import { action, onChange } from './actions.js';
 import { aspect, fit } from './monitor.js';
-import { thumb, picture } from './frames.js';
+import { shapeProblem } from './camera.js';
+import { thumb, size } from './frames.js';
 import { pad, timecode } from './take.js';
 import { KEYS } from './input.js';
 
@@ -38,6 +39,8 @@ function bind() {
     if (b) action('SET', { k: g.dataset.key, v: b.dataset.v });
   });
   for (const f of all('input[type=range]')) f.addEventListener('input', () => action('SET', { k: f.dataset.key, v: f.value }));
+
+  $('source').addEventListener('change', (e) => action('SOURCE', e.target.value));
 
   const tabs = all('.tab');
   tabs.forEach((t, i) => {
@@ -98,10 +101,10 @@ function bindJog() {
 const strip = $('strip'), stripIn = $('stripIn'), made = new Map();
 let stripHead = -1;
 function cellWidth() {
-  const t = S.take, p = !t.empty && picture(t.id(0));
-  return Math.round(stripIn.clientHeight * (p ? p.width / p.height : 16 / 9)) + 4;
+  const t = S.take, s = !t.empty && size(t.id(0));
+  return Math.round(stripIn.clientHeight * (s ? s.w / s.h : 16 / 9)) + 4;
 }
-function drawStrip() {
+export function drawStrip() {
   const t = S.take, w = cellWidth();
   $('stripEmpty').hidden = !t.empty;
   stripIn.style.width = Math.max(0, t.size * w - 4) + 'px';
@@ -143,7 +146,22 @@ function applyContrast() {
   if (on) document.documentElement.dataset.contrast = 'more'; else delete document.documentElement.dataset.contrast;
 }
 
-let msgT = 0;
+// The list of cameras. Until the browser tells their names, one line stands for all.
+let listed = '';
+function drawCameras() {
+  const on = S.camera || S.starting, rows = [['test', 'TEST CARD'], ...(S.cams.length ? S.cams.map((c) => [c.id, c.name]) : [['any', 'CAMERA']])];
+  const now = S.camera ? S.camId : on ? set.cam : 'test';
+  if (on && !rows.some(([id]) => id === now)) rows.push([now, S.starting ? 'STARTING…' : S.source]);
+  const key = JSON.stringify(rows);
+  if (key !== listed) { listed = key; $('source').replaceChildren(...rows.map(([id, name]) => new Option(name, id))); }
+  $('source').value = now;
+  $('btCam').textContent = on ? 'STOP' : 'START';
+  $('btCall').hidden = S.camera || set.card || S.mode !== 'live' || !S.ready;
+  $('callText').textContent = S.starting ? 'STARTING…' : 'START CAMERA';
+  $('btCall').disabled = S.starting;
+}
+
+let msgT = 0, shape = 0;
 export function sync() {
   const t = S.take;
   device.dataset.mode = S.mode;
@@ -173,11 +191,17 @@ export function sync() {
   $('rdFrame').textContent = pad(t.head + 1, 3);
   $('rdTotal').textContent = '/' + t.size;
   $('rdTime').textContent = timecode(Math.max(0, t.head), set.fps);
-  const ann = { cam: S.camera, loop: set.loop, lapse: S.lapse, save: false };
+  const ann = { cam: S.camera, loop: set.loop, lapse: S.lapse, save: S.save };
   for (const e of all('[data-ann]')) e.classList.toggle('on', ann[e.dataset.ann]);
+  const lamp = document.querySelector('[data-ann=save]'), unsaved = S.save === 'failed' || S.save === 'off';
+  lamp.classList.toggle('bad', unsaved); lamp.textContent = unsaved ? 'NOT SAVED' : 'SAVE';
+  drawCameras();
   const left = S.msgUntil - performance.now(), msg = $('rdMsg'), text = left > 0 ? S.msg : '';
   if (msg.textContent !== text) msg.textContent = text;
   msg.classList.toggle('bad', S.msgBad);
+  // trouble is also written over the picture: on a phone the display has no room for it
+  const note = (S.msgBad && text) || (S.mode === 'live' && S.ready && shapeProblem()) || '';
+  $('note').hidden = !note; $('note').textContent = note;
   clearTimeout(msgT);
   if (left > 0) msgT = setTimeout(sync, left + 20);
 
@@ -187,7 +211,7 @@ export function sync() {
   const jog = $('jog');
   jog.setAttribute('aria-valuemax', t.size); jog.setAttribute('aria-valuenow', t.head + 1);
   $('screen').setAttribute('aria-label', S.mode === 'live' ? 'Live picture. Click to capture a frame.' : `Frame ${t.head + 1} of ${t.size}. Click to go back to the live picture.`);
-  drawStrip();
+  if (aspect() !== shape) { shape = aspect(); layout(); } else drawStrip();
 }
 
 // ================================================================== layout
@@ -197,8 +221,11 @@ export function layout() {
   device.dataset.layout = mode;
   const a = aspect(), inner = device.clientWidth - 2 * parseFloat(getComputedStyle(device).paddingLeft);
   if (mode === 'port') {
-    // the picture's full width if it is wide; an upright one gets under half the height
-    device.style.setProperty('--mh', Math.round(Math.max(150, Math.min(inner / a, H * .44))) + 'px');
+    // the picture's full width if it is wide; an upright one gets what the keys and a
+    // little of the panel leave, and never more than half the height
+    const css = getComputedStyle(device), rows = ['.display', '.film', '.transport', '.tabs'].reduce((n, q) => n + device.querySelector(q).offsetHeight, 0);
+    const room = device.clientHeight - parseFloat(css.paddingTop) - parseFloat(css.paddingBottom) - 5 * parseFloat(css.rowGap) - rows - 110;
+    device.style.setProperty('--mh', Math.round(Math.min(inner / a, Math.max(200, Math.min(room, H * .5)))) + 'px');
   } else if (mode === 'land') {
     const room = device.clientHeight - 40 - $('monitor').parentElement.querySelector('.film').offsetHeight;
     device.style.setProperty('--lw', Math.round(Math.max(inner * .42, Math.min(room * a, inner * (W < 900 ? .56 : .63), inner - 330))) + 'px');

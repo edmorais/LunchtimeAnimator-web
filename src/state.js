@@ -13,6 +13,7 @@ const SPEC = {
   fps: [12, [8, 12, 15, 24]], last: [12, 4, 48],
   loop: [false], ping: [false], autolive: [true],
   insert: ['end', ['end', 'head']],
+  cam: ['any'], camOn: [false], card: [false],      // the camera last used, was it on, was the test card chosen
   size: ['720', ['480', '720', '1080', 'max']], mirror: [false], guides: [false], osd: [true],
   fmt: ['mp4', ['png', 'jpg', 'mp4']], rate: ['med', ['low', 'med', 'high', 'custom']], mbps: [8, 1, 50],
   quality: ['high', ['high', 'lossless']], contrast: ['auto', ['auto', 'on', 'off']],
@@ -47,7 +48,10 @@ export const S = {
   take: new Take(),
   flip: false,                       // FLIP held: show the last frame in place of the live picture
   lapse: false,
-  camera: false,                     // a camera is running, not the test card
+  ready: false,                      // the saved take is back; until then nothing may change it
+  save: '',                          // '' all is saved | busy | failed | off: there is nowhere to save
+  camera: false, starting: false,    // a camera is running, not the test card
+  cams: [], camId: '',               // [{ id, name }], and the one in use
   source: 'TEST CARD',
   msg: '', msgBad: false, msgUntil: 0,
 };

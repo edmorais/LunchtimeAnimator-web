@@ -1,6 +1,9 @@
-// Where the picture comes from. Stage 1 has the built-in test card only.
+// Where the picture comes from: a camera, or the built-in test card.
 //
 // A source has `picture` (anything drawImage takes), `width` and `height`.
+import { S, set, setSetting } from './state.js';
+import { size } from './frames.js';
+
 const BARS = ['#c0c0c0', '#c0c000', '#00c0c0', '#00c000', '#c000c0', '#c00000', '#0000c0'];
 
 class TestCard {
@@ -21,14 +24,132 @@ class TestCard {
   }
 }
 
-export let source = new TestCard();
+const video = document.getElementById('cam');
+const card = new TestCard();
+const lens = { picture: video, get width() { return video.videoWidth; }, get height() { return video.videoHeight; } };
+export let source = card;
 
-// The live picture as a canvas of its own, mirrored if the monitor is:
-// what you see is what you get.
+// ------------------------------------------------------------------ the camera
+const SIZES = { 480: [640, 480], 720: [1280, 720], 1080: [1920, 1080], max: [9999, 9999] };   // asked for, not demanded
+const WHY = {
+  NotAllowedError: 'CAMERA BLOCKED. ALLOW IT IN THE BROWSER', SecurityError: 'CAMERA BLOCKED. ALLOW IT IN THE BROWSER',
+  NotFoundError: 'NO CAMERA FOUND', NotReadableError: 'ANOTHER APP IS USING THE CAMERA', AbortError: 'ANOTHER APP IS USING THE CAMERA',
+  NoCamera: 'THIS BROWSER GIVES NO CAMERA HERE',
+};
+let stream = null, turn = 0, lost = false;
+let changed = () => {}, say = () => {};
+export function onCamera(o) { ({ changed, say } = o); }
+
+const halt = (s) => { for (const t of s?.getTracks() || []) { t.onended = null; t.stop(); } };
+
+function ask(id) {
+  const [w, h] = SIZES[set.size];
+  const v = { width: { ideal: w }, height: { ideal: h } };
+  if (set.size !== 'max') v.frameRate = { ideal: 30 };
+  if (id !== 'any') v.deviceId = { exact: id }; else v.facingMode = { ideal: 'environment' };   // a phone's back camera
+  return navigator.mediaDevices.getUserMedia({ video: v, audio: false });
+}
+
+export async function startCamera(id = set.cam) {
+  const mine = ++turn;               // a later start or stop makes this one void
+  halt(stream); stream = null; lost = false;
+  S.starting = true; changed();
+  let got = null;
+  try {
+    if (!navigator.mediaDevices?.getUserMedia) throw { name: 'NoCamera' };
+    try { got = await ask(id); }
+    catch (e) {                      // that camera isn't here any more: take what there is
+      if (id === 'any' || !['OverconstrainedError', 'NotFoundError'].includes(e.name)) throw e;
+      if (mine === turn) got = await ask('any');
+    }
+    if (mine !== turn) return halt(got);
+    video.srcObject = got;
+    await video.play();
+    while (mine === turn && !video.videoWidth) await new Promise((r) => setTimeout(r, 30));
+    if (mine !== turn) return halt(got);
+  } catch (e) {
+    halt(got);
+    if (mine !== turn) return;
+    toCard();
+    say(WHY[e.name] || 'THE CAMERA DID NOT START', true, 7000);
+    return;
+  }
+  stream = got; source = lens;
+  const track = got.getVideoTracks()[0];
+  track.onended = () => { if (stream === got) { toCard(); lost = true; say('THE CAMERA WAS DISCONNECTED', true, 7000); } };
+  S.camera = true; S.starting = false;
+  S.camId = track.getSettings().deviceId || id;
+  setSetting('cam', S.camId); setSetting('camOn', true); setSetting('card', false);
+  S.source = 'CAMERA'; changed();
+  await listCameras();               // only now does the browser tell their names
+  if (mine !== turn) return;
+  S.source = S.cams.find((c) => c.id === S.camId)?.name || 'CAMERA';
+  changed();
+}
+function toCard() {
+  halt(stream); stream = null; video.srcObject = null;
+  source = card; S.camera = S.starting = false; S.source = 'TEST CARD';
+}
+// `off`: the user's choice, so it stays off next time too
+export function stopCamera(off = true) {
+  turn++; toCard(); lost = false;
+  if (off) setSetting('camOn', false);
+  changed();
+}
+
+// Names as people know them: "camera2 0, facing back" → BACK CAMERA; no USB ids.
+export function cameraNames(labels) {
+  const names = labels.map((l, i) => {
+    const side = /facing (back|front)/i.exec(l);
+    return side ? side[1].toUpperCase() + ' CAMERA' : l.replace(/\s*\([0-9a-f]{4}:[0-9a-f]{4}\)\s*$/i, '').trim().toUpperCase() || `CAMERA ${i + 1}`;
+  });
+  return names.map((n, i) => { const same = names.slice(0, i).filter((m) => m === n).length; return same ? `${n} ${same + 1}` : n; });
+}
+export async function listCameras() {
+  let d = [];
+  try { d = (await navigator.mediaDevices.enumerateDevices()).filter((x) => x.kind === 'videoinput' && x.deviceId); } catch { /* none to show */ }
+  const names = cameraNames(d.map((x) => x.label));
+  S.cams = d.map((x, i) => ({ id: x.deviceId, name: names[i] }));
+}
+
+// Once, when the app opens: carry on with the camera if it was on, but only
+// where that doesn't bring up the browser's question.
+export async function resumeCamera() {
+  navigator.mediaDevices?.addEventListener?.('devicechange', async () => {
+    await listCameras();
+    if (lost && !S.camera && !S.starting && S.cams.some((c) => c.id === set.cam)) startCamera();   // plugged in again
+    changed();
+  });
+  video.addEventListener('resize', () => changed());      // the phone was turned
+  document.addEventListener('visibilitychange', () => {   // phones may stop the picture in the background
+    if (document.hidden || !stream) return;
+    if (stream.getVideoTracks()[0].readyState === 'ended') startCamera(); else video.play().catch(() => {});
+  });
+  await listCameras(); changed();
+  if (!set.camOn) return;
+  try { if ((await navigator.permissions.query({ name: 'camera' })).state === 'granted') await startCamera(); } catch { /* can't tell: START asks */ }
+}
+
+// ------------------------------------------------------------------ pictures
+// Every frame of a take has the shape of its first. Says what is wrong with
+// the live picture, or ''.
+export function shapeProblem() {
+  const s = !S.take.empty && size(S.take.id(0));
+  if (!s || !source.width) return '';
+  const a = s.w / s.h, b = source.width / source.height;
+  if (Math.abs(a / b - 1) < .012) return '';
+  if (Math.abs(a * b - 1) < .05) return a > 1 ? 'TURN THE PHONE SIDEWAYS AGAIN' : 'HOLD THE PHONE UPRIGHT AGAIN';
+  return `THIS TAKE IS ${s.w}X${s.h}. CHANGE PICTURE SIZE`;
+}
+
+// The live picture as a canvas of its own, at the take's size, and mirrored if
+// the monitor is: what you see is what you get.
 export function grab(mirror) {
+  const s = (!S.take.empty && size(S.take.id(0))) || { w: source.width, h: source.height };
   const c = document.createElement('canvas');
-  c.width = source.width; c.height = source.height;
+  c.width = s.w; c.height = s.h;
   const x = c.getContext('2d', { alpha: false });
+  x.imageSmoothingQuality = 'high';
   if (mirror) { x.translate(c.width, 0); x.scale(-1, 1); }
   x.drawImage(source.picture, 0, 0, c.width, c.height);
   return c;

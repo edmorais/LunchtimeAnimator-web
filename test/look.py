@@ -29,6 +29,8 @@ JS = r"""(min) => {
   const nm = [...document.querySelectorAll('.brand span, .brand small')].filter(seen).pop().getBoundingClientRect();
   if (nm.right > document.querySelector('.corner').getBoundingClientRect().left - 6) cut.push('the name meets the corner keys');
   for (const k of document.querySelectorAll('.tiny')) if (seen(k)) { const r = k.getBoundingClientRect(); if ([[r.x + r.width / 2, r.bottom + 5], [r.x - 4, r.y + 5], [r.right + 4, r.y + 5], [r.x + 4, r.top - 3]].some(([x, y]) => document.elementFromPoint(x, y) !== k)) small.push(k.id + ' tap area'); }
+  const dv = document.getElementById('device'), foot = document.querySelector('.panels').getBoundingClientRect().bottom, spill = foot - (dv.getBoundingClientRect().bottom - parseFloat(getComputedStyle(dv).paddingBottom));
+  if (spill > 3) cut.push(`the panels leave the case by ${Math.round(spill)} px`);
   const d = document.documentElement, pn = document.getElementById('panels'), m = document.getElementById('screen').getBoundingClientRect();
   return { low: [...new Set(low)], small: [...new Set(small)], tiny: [...new Set(tiny)], cut: [...new Set(cut)], sideways: d.scrollWidth > d.clientWidth || pn.scrollWidth > pn.clientWidth, page: d.scrollHeight - innerHeight, panel: pn.scrollHeight - pn.clientHeight,
     layout: document.getElementById('device').dataset.layout, picture: `${Math.round(m.width)}x${Math.round(m.height)}` }; }"""

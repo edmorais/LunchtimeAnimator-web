@@ -1,7 +1,7 @@
 """Uses the page the way a person would, by click and by key.   python test/ui.py [chromium|firefox|webkit]"""
 import sys
 from playwright.sync_api import sync_playwright
-from common import serve, check, done, open_page
+from common import serve, check, done, open_page, READY
 engine = sys.argv[1] if len(sys.argv) > 1 else 'chromium'
 url = serve()
 T = 'window.__lunchtime.'
@@ -61,9 +61,9 @@ with sync_playwright() as p:
     look = lambda: pg.evaluate("document.documentElement.dataset.contrast")
     act('CONTRAST'); check(look() == 'more' and setting('contrast') == 'on', 'the CONTRAST key switches the look')
     act('CONTRAST'); check(look() is None and setting('contrast') == 'auto', 'and back, following the system again'); act('CONTRAST')
-    pg.reload(); pg.wait_for_function('window.__lunchtime'); check(pg.evaluate("document.documentElement.dataset.contrast") == 'more' and setting('onion') == 'diff', 'settings survive a reload')
+    pg.wait_for_function(T + "S.save === ''"); pg.reload(); pg.wait_for_function(READY); check(pg.evaluate("document.documentElement.dataset.contrast") == 'more' and setting('onion') == 'diff', 'settings survive a reload')
     pg.evaluate("localStorage.setItem('lunchtime-animator:settings', '{\"fps\":999,\"mix\":\"x\",\"nope\":1,\"contrast\":\"auto\"}')")
-    pg.reload(); pg.wait_for_function('window.__lunchtime'); check(setting('fps') == 12 and setting('mix') == 45, 'damaged settings fall back to the defaults')
+    pg.wait_for_function(T + "S.save === ''"); pg.reload(); pg.wait_for_function(READY); check(setting('fps') == 12 and setting('mix') == 45, 'damaged settings fall back to the defaults')
     pg.emulate_media(contrast='more'); pg.wait_for_timeout(700); check(pg.evaluate("document.documentElement.dataset.contrast") == 'more', 'AUTO follows the system')
     act('CONTRAST'); check(look() is None and setting('contrast') == 'off', 'the key overrides the system'); pg.emulate_media(contrast='no-preference')
     pg.evaluate("for (let i = 0; i < 600; i++) window.__lunchtime.S.take.insert(1)"); pg.keyboard.press('End')

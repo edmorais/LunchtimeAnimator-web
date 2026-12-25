@@ -16,7 +16,7 @@ export const KEYS = [
   [['p'], 'Play the whole take, or stop', 'PLAY'], [['l'], 'Play the last frames', 'PLAYLAST'], [['r'], 'Loop on or off', 'LOOP'],
   [['o'], 'Onion skin: off, 1, 3, difference', 'ONION'], [['+', '=', '↑'], 'Stronger onion skin', 'MIX', 5], [['-', '↓'], 'Weaker onion skin', 'MIX', -5],
   [['f'], 'Change the frame rate', 'FPS'], [['m'], 'Mirror', 'MIRROR'], [['g'], 'Guides', 'GUIDES'], [['t'], 'Time-lapse on or off', 'LAPSE'],
-  [['c'], 'Choose the camera', 'CAMERA'], [['a'], 'Adjust the camera', 'ADJUST'], [['e'], 'Export', 'EXPORT'], [['n'], 'New take', 'NEWTAKE'], [['h', '?'], 'Help', 'HELP'],
+  [['c'], 'Start or choose the camera', 'CHOOSE'], [['a'], 'Adjust the camera', 'ADJUST'], [['e'], 'Export', 'EXPORT'], [['n'], 'New take', 'NEWTAKE'], [['h', '?'], 'Help', 'HELP'],
 ];
 const ARROWS = { ArrowLeft: '←', ArrowRight: '→', ArrowUp: '↑', ArrowDown: '↓', ' ': 'Space' };
 const map = new Map(KEYS.flatMap(([keys, , id, arg]) => keys.map((k) => [k, [id, arg]])));
@@ -28,7 +28,8 @@ const nameOf = (e) => {
 };
 // a control that needs the key itself: a list, a fader, the jog, an open dialog
 const busy = (e, k) => {
-  if (document.querySelector('dialog[open]')) return k !== 'h' && k !== '?';
+  const d = document.querySelector('dialog[open]');
+  if (d) return d.id !== 'help' || (k !== 'h' && k !== '?');
   const t = e.target;
   if (t.matches?.('select, textarea, input:not([type=range])')) return true;
   return t.matches?.('input[type=range], [role=slider], [role=tab]') && /[←→↑↓]|Home|End/.test(k);

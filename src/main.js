@@ -1,11 +1,52 @@
 import { S, set, setSetting } from './state.js';
-import { action } from './actions.js';
+import { Take } from './take.js';
+import { action, say, begin, refresh } from './actions.js';
 import { draw } from './monitor.js';
 import { startKeyboard } from './input.js';
-import { startUI, layout } from './ui.js';
+import { startUI, layout, drawStrip } from './ui.js';
+import { claim } from './store.js';
+import { restore, onFrames } from './frames.js';
+import { onCamera, resumeCamera, stopCamera } from './camera.js';
+import { elsewhere, takingOver } from './dialogs.js';
+
+window.__lunchtime = { S, set, setSetting, action, layout };     // for the tests
 
 startUI();
 startKeyboard();
 (function frame(now) { draw(now); requestAnimationFrame(frame); })(performance.now());
 
-window.__lunchtime = { S, set, setSetting, action, layout };     // for the tests
+const MB = 1e6;
+async function checkSpace() {
+  const { quota, usage } = await navigator.storage?.estimate?.() || {};
+  if (quota && quota - usage < 200 * MB) say(`SPACE IS LOW: ${Math.max(0, Math.round((quota - usage) / MB))} MB LEFT`, true, 7000);
+}
+let saved = 0;
+onCamera({ changed: refresh, say });
+onFrames({
+  onThumb: () => requestAnimationFrame(drawStrip),
+  onTrouble: (e) => { console.warn('Not saved:', e); say(e?.name === 'QuotaExceededError' ? 'NOT SAVED: NO SPACE LEFT' : 'NOT SAVED: STORAGE FAILED', true, 7000); },
+  onSaved: (n) => {
+    refresh();
+    if (!n) return;
+    if (!saved) navigator.storage?.persist?.().catch(() => {});     // ask the browser not to clear it by itself
+    if (Math.floor(saved / 10) !== Math.floor((saved += n) / 10)) checkSpace();
+  },
+});
+addEventListener('beforeunload', (e) => { if (S.ready && S.save && !S.take.empty) e.preventDefault(); });
+
+if (!await claim(takingOver(), () => { S.ready = false; S.save = 'off'; stopCamera(false); elsewhere(); })) elsewhere();
+else {
+  let late;
+  try {
+    const data = await Promise.race([restore(), new Promise((_, no) => { late = setTimeout(() => no(new Error('Storage does not answer')), 6000); })]);
+    if (data) S.take = new Take(data);
+  } catch (e) {
+    console.warn('Storage:', e);
+    S.save = 'off';
+    say('FRAMES ARE NOT BEING SAVED', true, 10000);
+  }
+  clearTimeout(late);
+  begin();
+  checkSpace().catch(() => {});
+  await resumeCamera();
+}
