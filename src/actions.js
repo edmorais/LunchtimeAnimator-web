@@ -6,6 +6,7 @@ import { Countdown, Lapse } from './shutter.js';
 import { awake, isAwake } from './awake.js';
 import { openRemote } from './remote.js';
 import * as adjust from './adjust.js';
+import { startExport } from './export-window.js';
 import { source, grab, shapeProblem, startCamera, stopCamera, tune } from './camera.js';
 import { ask } from './dialogs.js';
 import { flash } from './monitor.js';
@@ -20,7 +21,7 @@ let kept = null;
 export function refresh() {
   if (S.ready && S.take.order !== kept) { kept = S.take.order; save(); }
   if (!S.camera) S.adjust = false;
-  awake(S.camera || S.lapsing || timer.on);
+  awake(S.camera || S.lapsing || timer.on || S.exporting);
   changed();
 }
 export function begin() {            // the saved take is in place, or there was none
@@ -120,7 +121,6 @@ const still = (fn) => () => {
 };
 
 const flag = (k, name) => () => { setSetting(k, !set[k]); say(`${name} ${set[k] ? 'ON' : 'OFF'}`); };
-const later = (what) => () => say(what + ' COMES IN A LATER STAGE');
 
 const A = {
   CAPTURE() {
@@ -199,7 +199,7 @@ const A = {
   ADJ({ id, v }) { adjust.move(id, v); }, ADJAUTO(id) { adjust.toggle(id); },
   REVERT() { adjust.revert(); say('CAMERA AS IT WAS'); },
   REMOTE() { openRemote(); },
-  EXPORT: later('EXPORT'),
+  EXPORT() { stop(); startExport(); },
 };
 
 const EDITS = new Set(['CAPTURE', 'SCREEN', 'DELETE', 'UNDO', 'REDO', 'DUP', 'MOVE', 'MOVEL', 'MOVER', 'NEWTAKE']);

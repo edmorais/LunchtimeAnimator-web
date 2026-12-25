@@ -83,6 +83,14 @@ export function picture(id) {
   fetchFull(id);
   return thumb(id);
 }
+// the picture as it is kept, { type, bytes }
+export async function file(id) {
+  const e = images.get(id);
+  await e?.encoding;
+  const f = e?.bytes ? { type: e.type, bytes: e.bytes } : await store.read(id);
+  if (!f) throw Object.assign(new Error('Picture ' + id + ' is missing'), { name: 'NotReadableError' });
+  return f;
+}
 export function ahead(ids) { for (const id of ids) fetchFull(id); }
 export const ready = (id) => full.has(id);
 // how many pictures of this size can be held at once

@@ -9,6 +9,7 @@ import { pad, timecode } from './take.js';
 import { KEYS } from './input.js';
 import { keyName } from './remote.js';
 import { rows } from './adjust.js';
+import { outlook, canFolder } from './export-window.js';
 
 const $ = (id) => document.getElementById(id);
 const all = (q) => [...document.querySelectorAll(q)];
@@ -329,7 +330,10 @@ export function sync() {
     f.setAttribute('aria-valuetext', text);
     f.previousElementSibling.textContent = text;
   }
-  for (const e of all('[data-when]')) e.hidden = !e.dataset.when.split('&').every((c) => { const [k, v] = c.split('='); return set[k] === v; });
+  for (const e of all('[data-when]')) e.hidden = !e.dataset.when.split('&').every((c) => { const [k, v] = c.split('='); return v.split('|').includes(String(set[k])); });
+  if (!canFolder) $('fDest').hidden = true;
+  $('btMp4').hidden = S.mp4 === false;
+  $('exInfo').textContent = outlook();
   drawTabs();
 
   // the display

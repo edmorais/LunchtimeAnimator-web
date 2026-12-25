@@ -281,6 +281,10 @@ button, select { font: inherit; color: inherit; }
 .sheet .fine { margin: 10px 0 14px; } .sheet > .key { width: 100%; min-height: 44px; }
 .sheet h2 { font-size: 14px; letter-spacing: .2em; margin-bottom: 14px; }
 .sheet form { margin-top: 16px; display: flex; justify-content: flex-end; gap: 8px; } .sheet .key { min-width: 110px; }
+progress { appearance: none; -webkit-appearance: none; display: block; width: 100%; height: 16px; margin-bottom: 12px; border: var(--bw) solid var(--edge); border-radius: var(--r); background: var(--well); overflow: hidden; }
+progress[hidden] { display: none; } progress::-webkit-progress-bar { background: var(--well); } progress::-webkit-progress-value { background: var(--vfd); } progress::-moz-progress-bar { background: var(--vfd); }
+.sheet .key[hidden] { display: none; } #export form { flex-wrap: wrap; } #export .key { flex: 1 1 88px; width: auto; min-width: 0; padding-inline: 8px; }
+#exText { font-variant-numeric: tabular-nums; min-height: 3em; }
 .keys { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 250px), 1fr)); gap: 5px 22px; font-size: 14px; font-weight: 500; }
 .keys div { display: flex; gap: 10px; align-items: baseline; } .keys dt { flex: none; width: 92px; font-weight: 700; color: var(--vfd); }
 

@@ -18,7 +18,7 @@ const SPEC = {
   cam: ['any'], camOn: [false], card: [false],      // the camera last used, was it on, was the test card chosen
   crop: ['full', ['full', '16:9', '4:3', '1:1', '9:16']],
   size: ['720', ['480', '720', '1080', 'max']], mirror: [false], guides: [false], osd: [true],
-  fmt: ['mp4', ['png', 'jpg', 'mp4']], rate: ['med', ['low', 'med', 'high', 'custom']], mbps: [8, 1, 50],
+  fmt: ['mp4', ['png', 'jpg', 'mp4']], dest: ['zip', ['zip', 'folder']], rate: ['med', ['low', 'med', 'high', 'custom']], mbps: [8, 1, 50],
   quality: ['high', ['high', 'lossless']], contrast: ['auto', ['auto', 'on', 'off']],
 };
 function valid(k, v) {
@@ -59,6 +59,7 @@ export const S = {
   camera: false, starting: false,    // a camera is running, not the test card
   side: false,                       // the layout for a phone held sideways, see layout()
   cams: [], camId: '',               // [{ id, name }], and the one in use
+  mp4: null, exporting: false,       // can this browser make video? null: not known yet
   source: 'TEST CARD',
   msg: '', msgBad: false, msgBig: false, msgUntil: 0,     // bad: trouble; big: also written over the picture
 };

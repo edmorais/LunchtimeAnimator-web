@@ -5,6 +5,7 @@ import { draw } from './monitor.js';
 import { startKeyboard, pollPads, meaning } from './input.js';
 import { startRemote, onRemote } from './remote.js';
 import { onAdjust } from './adjust.js';
+import { startExportWindow, onExport } from './export-window.js';
 import { startUI, layout, drawStrip } from './ui.js';
 import { claim } from './store.js';
 import { restore, onFrames } from './frames.js';
@@ -18,6 +19,8 @@ startKeyboard();
 startRemote();
 onRemote({ changed: refresh, shoot: () => action('CAPTURE'), others: meaning });
 onAdjust({ changed: refresh, say });
+onExport({ changed: refresh, say });
+startExportWindow();
 (function frame(now) { pollPads(); tick(now); draw(now); requestAnimationFrame(frame); })(performance.now());
 
 const MB = 1e6;
@@ -37,7 +40,7 @@ onFrames({
     if (Math.floor(saved / 10) !== Math.floor((saved += n) / 10)) checkSpace();
   },
 });
-addEventListener('beforeunload', (e) => { if (S.ready && S.save && !S.take.empty) e.preventDefault(); });
+addEventListener('beforeunload', (e) => { if (S.exporting || (S.ready && S.save && !S.take.empty)) e.preventDefault(); });
 
 if (!await claim(takingOver(), () => { S.ready = false; S.save = 'off'; stopCamera(false); elsewhere(); })) elsewhere();
 else {

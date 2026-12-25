@@ -177,11 +177,15 @@ try {
       <h2 id="h-export">EXPORT</h2>
       <div class="field inline"><h3 id="l-fmt">FORMAT</h3>
         <div class="seg" role="group" aria-labelledby="l-fmt" data-key="fmt">
-          <button class="key" data-v="png">PNG</button><button class="key" data-v="jpg">JPEG</button><button class="key" data-v="mp4">MP4</button></div></div>
+          <button class="key" data-v="png">PNG</button><button class="key" data-v="jpg">JPEG</button><button class="key" data-v="mp4" id="btMp4">MP4</button></div></div>
+      <div class="field inline" data-when="fmt=png|jpg" id="fDest"><h3 id="l-dest">SAVE AS</h3>
+        <div class="seg" role="group" aria-labelledby="l-dest" data-key="dest">
+          <button class="key" data-v="zip">ZIP FILE</button><button class="key" data-v="folder">FOLDER</button></div></div>
       <div class="field" data-when="fmt=mp4"><h3 id="l-rate">BITRATE</h3>
         <div class="seg" role="group" aria-labelledby="l-rate" data-key="rate">
           <button class="key" data-v="low">LOW</button><button class="key" data-v="med">MED</button><button class="key" data-v="high">HIGH</button><button class="key" data-v="custom">CUSTOM</button></div></div>
       <label class="fader" data-when="fmt=mp4&rate=custom"><span class="lab">TARGET BITRATE</span><output></output><input type="range" data-key="mbps" min="1" max="50" data-unit=" MBPS"></label>
+      <p class="hint" id="exInfo"></p>
       <div class="row">
         <button class="key main" data-act="EXPORT" title="Export the take (E)">EXPORT</button>
         <button class="key" data-act="NEWTAKE" title="Start a new take (N)">NEW TAKE</button>
@@ -208,6 +212,13 @@ try {
   <p class="fine">Remotes that work as a keyboard, presentation clickers and gamepads can be used. Those that only change the volume can’t: browsers keep that key for themselves.</p>
   <button class="key" type="button" id="headset" aria-pressed="false"><i class="led"></i>TRY A HEADSET BUTTON</button>
   <form method="dialog"><button class="key" type="button" id="remoteClear">CLEAR</button><button class="key main" id="remoteClose">CLOSE</button></form>
+</dialog>
+
+<dialog class="sheet small" id="export" aria-labelledby="exTitle" aria-describedby="exText">
+  <h2 id="exTitle"></h2>
+  <progress id="exBar" max="1" value="0" aria-label="Progress"></progress>
+  <p id="exText"></p>
+  <form method="dialog"><button class="key" type="button" id="exStop">CANCEL</button><button class="key" type="button" id="exSave">SAVE</button><button class="key" type="button" id="exShare">SHARE</button></form>
 </dialog>
 
 <dialog class="sheet small" id="ask" aria-labelledby="h-ask" aria-describedby="askText">
