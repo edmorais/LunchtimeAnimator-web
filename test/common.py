@@ -1,5 +1,5 @@
 """Shared by the browser tests: a local server for dist/, and check()."""
-import functools, http.server, pathlib, sys, threading
+import functools, http.server, os, pathlib, sys, threading
 ROOT = pathlib.Path(__file__).resolve().parent.parent
 sys.stdout.reconfigure(encoding='utf-8')
 
@@ -15,6 +15,7 @@ def serve():
     threading.Thread(target=s.serve_forever, daemon=True).start()
     return 'http://localhost:%d/' % s.server_port
 
+SLOW = int(os.environ.get('SLOW', 0))     # ms before every step, to act like GitHub's machine:  SLOW=400 python test/gear.py webkit
 fails = 0
 def check(ok, what, got=None):
     global fails

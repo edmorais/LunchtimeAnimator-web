@@ -1,7 +1,7 @@
 """Playback, and dragging frames to another place.   python test/play.py [chromium|firefox|webkit]"""
 import sys
 from playwright.sync_api import sync_playwright
-from common import serve, check, done, open_page, until, READY
+from common import SLOW, serve, check, done, open_page, until, READY
 engine = sys.argv[1] if len(sys.argv) > 1 else 'chromium'
 url = serve()
 T = 'window.__lunchtime.'
@@ -12,7 +12,7 @@ WATCH = """async ({ act, ms, back }) => { const { ready } = await import('./fram
   while (performance.now() - t0 < ms) { const now = await new Promise(requestAnimationFrame); if (prev) gap = Math.max(gap, now - prev); prev = now; if (L.S.mode !== 'play') { out.push([null, now]); break; } const h = L.S.take.head; draws++; full += ready(L.S.take.id(h)); if (h !== was) { out.push([h, now]); if (back && was !== null && h < was) break; was = h; } }
   return { seen: out.map((x) => x[0]), time: out.map((x) => Math.round(x[1] - out[0][1])), full: full / draws, gap: Math.round(gap) }; }"""
 with sync_playwright() as p:
-    b = getattr(p, engine).launch()
+    b = getattr(p, engine).launch(slow_mo=SLOW)
     pg = open_page(b, url, 'desk-1440x900')
     S = lambda k: pg.evaluate(T + 'S.' + k)
     order = lambda: S('take.order'); head = lambda: S('take.head'); mode = lambda: S('mode')

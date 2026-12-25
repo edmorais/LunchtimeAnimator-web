@@ -1,7 +1,7 @@
 """Self-timer, time-lapse, keep-awake, remotes, gamepads and the camera's adjustments.   python test/gear.py [chromium|firefox|webkit]"""
 import sys
 from playwright.sync_api import sync_playwright
-from common import serve, check, done, open_page, until, READY, FAKE_CAMERA, PHONE_CAMERA
+from common import SLOW, serve, check, done, open_page, until, READY, FAKE_CAMERA, PHONE_CAMERA
 engine = sys.argv[1] if len(sys.argv) > 1 else 'chromium'
 url = serve()
 T = 'window.__lunchtime.'
@@ -10,10 +10,10 @@ INIT = """(() => { const pad = { index: 0, connected: true, mapping: 'standard',
   window.__pad = pad; window.__pads = []; Object.defineProperty(navigator, 'getGamepads', { configurable: true, value: () => window.__pads });
   window.__press = async (i) => { window.__pads = [pad]; pad.buttons[i] = { pressed: true, value: 1 }; for (let k = 0; k < 3; k++) await new Promise(requestAnimationFrame); pad.buttons[i] = { pressed: false, value: 0 }; for (let k = 0; k < 3; k++) await new Promise(requestAnimationFrame); };
   window.__locks = 0; Object.defineProperty(navigator, 'wakeLock', { configurable: true, value: { request: async () => { __locks++; const l = new EventTarget(); l.release = async () => { __locks--; l.dispatchEvent(new Event('release')); }; return l; } } });
-  window.__media = {}; if (navigator.mediaSession) navigator.mediaSession.setActionHandler = (k, f) => { __media[k] = f; }; HTMLMediaElement.prototype.play = async function () {};
+  window.__media = {}; if (window.MediaSession) MediaSession.prototype.setActionHandler = (k, f) => { __media[k] = f; }; HTMLMediaElement.prototype.play = async function () {};
 })()"""
 with sync_playwright() as p:
-    b = getattr(p, engine).launch(**(dict(args=FAKE_CAMERA) if engine == 'chromium' else {}))
+    b = getattr(p, engine).launch(slow_mo=SLOW, **(dict(args=FAKE_CAMERA) if engine == 'chromium' else {}))
     pg = open_page(b, url, 'desk-1440x900', init=INIT)
     S = lambda k, q=None: (q or pg).evaluate(T + 'S.' + k)
     n = lambda q=None: S('take.size', q)
@@ -22,10 +22,11 @@ with sync_playwright() as p:
     label = lambda: pg.inner_text('#capLabel')
 
     # self-timer
-    pg.click('[data-key="timer"] [data-v="2"]'); act('CAPTURE'); check(n() == 0 and pg.inner_text('#count') == '2' and label() == 'CANCEL', 'with the self-timer, CAPTURE counts down', (n(), pg.inner_text('#count'), label()))
-    pg.screenshot(path='shots/%s-timer.png' % engine); act('CAPTURE'); check(S('count') == 0 and not pg.is_visible('#count') and label() == 'CAPTURE', 'pressed again, it cancels'); pg.wait_for_timeout(2300); check(n() == 0, 'and nothing is captured')
+    pg.click('[data-key="timer"] [data-v="10"]'); act('CAPTURE'); check(n() == 0 and 1 <= int(pg.inner_text('#count')) <= 10 and label() == 'CANCEL', 'with the self-timer, CAPTURE counts down', (n(), pg.inner_text('#count'), label()))
+    pg.screenshot(path='shots/%s-timer.png' % engine); act('CAPTURE'); check(S('count') == 0 and not pg.is_visible('#count') and label() == 'CAPTURE', 'pressed again, it cancels'); pg.click('[data-key="timer"] [data-v="2"]')
+    late = pg.evaluate("async () => { const L = window.__lunchtime; L.action('CAPTURE'); L.action('CAPTURE'); await new Promise((r) => setTimeout(r, 2400)); return L.S.take.size; }"); check(late == 0, 'and nothing is captured later', late)
     t = pg.evaluate("async () => { const L = window.__lunchtime, t = performance.now(); L.action('CAPTURE'); while (!L.S.take.size && performance.now() - t < 9000) await new Promise(requestAnimationFrame); return performance.now() - t; }"); check(1950 < t < 3500 and n() == 1, 'left alone, it captures one frame after two seconds', t)
-    act('CAPTURE'); pg.keyboard.press('ArrowLeft'); until(pg, T + 'S.count === 0'); check(n() == 1 and S('mode') == 'review' and S('msg') == 'TIMER STOPPED', 'going to another frame stops the timer', (n(), S('mode'), S('msg')))
+    pg.click('[data-key="timer"] [data-v="10"]'); act('CAPTURE'); pg.keyboard.press('ArrowLeft'); until(pg, T + 'S.count === 0'); check(n() == 1 and S('mode') == 'review' and S('msg') == 'TIMER STOPPED', 'going to another frame stops the timer', (n(), S('mode'), S('msg')))
     pg.click('[data-key="timer"] [data-v="0"]')
 
     # time-lapse
@@ -52,7 +53,7 @@ with sync_playwright() as p:
     pg.evaluate("__pad.mapping = ''"); pg.evaluate('__press(1)'); check(n() == k + 4, 'on a pad the browser does not know, every button captures')
     # a headset
     if pg.evaluate("'mediaSession' in navigator"):
-        act('REMOTE'); pg.click('#headset'); until(pg, "typeof __media.pause === 'function'"); k = n(); pg.evaluate('__media.pause()'); check('works' in pg.inner_text('#remoteMsg') and n() == k, 'a headset button is tried in the window'); pg.click('#remoteClose'); pg.evaluate('__media.pause()'); check(n() == k + 1, 'then captures')
+        act('REMOTE'); pg.click('#headset'); until(pg, "typeof __media.pause === 'function'"); k = n(); pg.evaluate('__media.pause?.()'); check('works' in pg.inner_text('#remoteMsg') and n() == k, 'a headset button is tried in the window', (pg.inner_text('#remoteMsg'), pg.evaluate('Object.keys(__media)'), pg.errs)); pg.click('#remoteClose'); pg.evaluate('__media.pause?.()'); check(n() == k + 1, 'then captures')
         act('REMOTE'); pg.click('#headset'); until(pg, '__media.pause === null'); check(pg.evaluate('__media.pause') is None, 'and can be switched off'); pg.click('#remoteClose')
     pg.keyboard.press('a'); check(S('msg') == 'START THE CAMERA FIRST' and not S('adjust'), 'the test card has nothing to adjust')
     check(not pg.errs, 'no errors on the page', pg.errs); pg.context.close()

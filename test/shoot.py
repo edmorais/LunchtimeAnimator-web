@@ -4,7 +4,7 @@ Chromium and Firefox bring a pretend camera. WebKit has none here, so there it
 is the saved take that is tested, with the test card."""
 import sys
 from playwright.sync_api import sync_playwright
-from common import serve, check, done, open_page, until, READY
+from common import SLOW, serve, check, done, open_page, until, READY
 engine = sys.argv[1] if len(sys.argv) > 1 else 'chromium'
 url = serve()
 T = 'window.__lunchtime.'
@@ -26,7 +26,7 @@ SHOOT = """async () => { const { drawLive } = await import('./camera.js'), s = d
 apart = lambda a, b: sum(abs(x - y) for x, y in zip(a, b)) / len(a)
 
 with sync_playwright() as p:
-    b = getattr(p, engine).launch(**FAKE)
+    b = getattr(p, engine).launch(slow_mo=SLOW, **FAKE)
     pg = open_page(b, url, 'desk-1440x900', **({'permissions': ['camera']} if engine == 'chromium' else {}))
     S = lambda k: pg.evaluate(T + 'S.' + k)
     act = lambda a: pg.click('[data-act="%s"] >> visible=true' % a)

@@ -61,9 +61,9 @@ async function headset(on) {
   if (on) {
     sound ||= Object.assign(new Audio(silence()), { loop: true });
     try { await sound.play(); } catch { return draw('The browser did not allow it.'); }
-    ms.metadata = new MediaMetadata({ title: 'Lunchtime Animator' });
-    ms.playbackState = 'playing';
-  } else { sound?.pause(); ms.playbackState = 'none'; }
+    try { ms.metadata = new MediaMetadata({ title: 'Lunchtime Animator' }); } catch { /* only a name on the lock screen */ }
+  } else sound?.pause();
+  try { ms.playbackState = on ? 'playing' : 'none'; } catch { /* the buttons may still work */ }
   for (const b of BUTTONS) try { ms.setActionHandler(b, on ? () => { sound.play().catch(() => {}); if (!$('remote').open) shoot(); else draw('The headset button works.'); } : null); } catch { /* it doesn't know this one */ }
   key.setAttribute('aria-pressed', on); key.classList.toggle('latched', on);
   if (on) draw('Now press the button on the headset. If nothing changes here, it can’t be used.');

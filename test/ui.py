@@ -1,12 +1,12 @@
 """Uses the page the way a person would, by click and by key.   python test/ui.py [chromium|firefox|webkit]"""
 import sys
 from playwright.sync_api import sync_playwright
-from common import serve, check, done, open_page, until, READY
+from common import SLOW, serve, check, done, open_page, until, READY
 engine = sys.argv[1] if len(sys.argv) > 1 else 'chromium'
 url = serve()
 T = 'window.__lunchtime.'
 with sync_playwright() as p:
-    b = getattr(p, engine).launch()
+    b = getattr(p, engine).launch(slow_mo=SLOW)
     pg = open_page(b, url, 'desk-1440x900')
     order = lambda: pg.evaluate(T + 'S.take.order')
     head = lambda: pg.evaluate(T + 'S.take.head')
