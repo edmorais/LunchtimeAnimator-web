@@ -1,6 +1,6 @@
 import { S, set, setSetting } from './state.js';
 import { Take } from './take.js';
-import { action, say, begin, refresh } from './actions.js';
+import { action, say, begin, refresh, tick } from './actions.js';
 import { draw } from './monitor.js';
 import { startKeyboard } from './input.js';
 import { startUI, layout, drawStrip } from './ui.js';
@@ -13,7 +13,7 @@ window.__lunchtime = { S, set, setSetting, action, layout };     // for the test
 
 startUI();
 startKeyboard();
-(function frame(now) { draw(now); requestAnimationFrame(frame); })(performance.now());
+(function frame(now) { tick(now); draw(now); requestAnimationFrame(frame); })(performance.now());
 
 const MB = 1e6;
 async function checkSpace() {

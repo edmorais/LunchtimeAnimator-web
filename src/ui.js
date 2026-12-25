@@ -124,7 +124,7 @@ export function drawStrip() {
       el.className = 'fr'; el.tabIndex = -1;
       el.append(document.createElement('canvas'), document.createElement('b'));
       el.lastChild.textContent = i + 1;
-      el.addEventListener('click', () => action('SEEK', i));
+      el.addEventListener('click', () => { if (!dragged) action('SEEK', i); });
       made.set(i, el); stripIn.append(el);
     }
     el.style.left = i * w + 'px'; el.style.width = w - 4 + 'px';
@@ -137,6 +137,69 @@ export function drawStrip() {
       if (src) { c.width = src.width; c.height = src.height; c.getContext('2d').drawImage(src, 0, 0); el.dataset.id = t.id(i); }
     }
   }
+}
+
+// Drag a frame to another place: at once with a mouse, after a short press with
+// a finger, because a finger that just moves scrolls the strip. The MOVE keys and
+// Shift+arrows do the same without dragging.
+let dragged = false;                 // the click that ends a drag is not a click
+function bindDrag() {
+  let d = null, timer = 0;           // { from, x, y, id, touch, ghost, mark, raf }
+  const slot = () => Math.max(0, Math.min(S.take.size, Math.round((d.x - stripIn.getBoundingClientRect().left) / cellWidth())));
+  function lift() {
+    const el = made.get(d.from);
+    if (!el || S.take.order !== d.order) return drop(false);
+    if (S.mode === 'play') action('SEEK', S.take.head);
+    d.ghost = document.createElement('canvas'); d.ghost.className = 'ghost';
+    const c = el.firstChild; d.ghost.width = c.width; d.ghost.height = c.height; d.ghost.getContext('2d').drawImage(c, 0, 0);
+    d.ghost.style.width = el.offsetWidth + 'px'; d.ghost.style.height = el.offsetHeight + 'px';
+    d.mark = document.createElement('i'); d.mark.className = 'mark';
+    document.body.append(d.ghost); stripIn.append(d.mark);
+    el.classList.add('lifted'); strip.classList.add('dragging');
+    if (d.touch) navigator.vibrate?.(12);
+    dragged = true;
+    follow();
+  }
+  function follow() {                // keeps going while the pointer rests at an end of the strip, to scroll it
+    const r = strip.getBoundingClientRect(), edge = 36, by = d.x < r.left + edge ? d.x - r.left - edge : d.x > r.right - edge ? d.x - r.right + edge : 0;
+    // by the clock, not by redraws, or it would crawl on a slow screen: up to 1400 pixels a second
+    const now = performance.now(), dt = Math.min(.25, (now - (d.last ?? now)) / 1000);
+    d.last = now;
+    if (by) strip.scrollLeft += Math.round(Math.max(-1, Math.min(1, by / edge)) * 1400 * dt);
+    d.mark.style.left = slot() * cellWidth() - 4 + 'px';
+    d.ghost.style.transform = `translate(${d.x - d.ghost.offsetWidth / 2}px, ${d.y - d.ghost.offsetHeight * (d.touch ? 1.25 : 1.05)}px)`;
+    made.get(d.from)?.classList.add('lifted');
+    d.raf = requestAnimationFrame(follow);
+  }
+  function drop(yes) {
+    if (!d) return;
+    clearTimeout(timer); cancelAnimationFrame(d.raf);
+    const { ghost, mark, from, order } = d, to = ghost ? slot() : 0;     // where the pointer is now, not at the last redraw
+    d = null;
+    if (!ghost) return;
+    ghost.remove(); mark.remove(); strip.classList.remove('dragging');
+    for (const el of made.values()) el.classList.remove('lifted');
+    setTimeout(() => { dragged = false; });      // after the click that follows
+    if (yes && S.take.order === order) action('MOVE', { from, to: to > from ? to - 1 : to });
+  }
+  strip.addEventListener('pointerdown', (e) => {
+    const el = e.target.closest('.fr');
+    if (!el || e.button || d) return;
+    const from = [...made].find(([, x]) => x === el)[0];
+    d = { from, x: e.clientX, y: e.clientY, x0: e.clientX, y0: e.clientY, id: e.pointerId, touch: e.pointerType === 'touch', order: S.take.order };
+    if (d.touch) timer = setTimeout(lift, 380);
+  });
+  addEventListener('pointermove', (e) => {
+    if (!d || e.pointerId !== d.id) return;
+    d.x = e.clientX; d.y = e.clientY;
+    if (d.ghost || Math.hypot(d.x - d.x0, d.y - d.y0) < 7) return;
+    if (d.touch) drop(false); else lift();       // the finger is scrolling; the mouse is dragging
+  });
+  addEventListener('pointerup', (e) => { if (d && e.pointerId === d.id) drop(true); });
+  addEventListener('pointercancel', (e) => { if (d && e.pointerId === d.id) drop(false); });
+  addEventListener('keydown', (e) => { if (e.key === 'Escape' && d?.ghost) { e.preventDefault(); drop(false); } });
+  strip.addEventListener('touchmove', (e) => { if (d?.ghost) e.preventDefault(); }, { passive: false });    // or the strip would scroll too
+  strip.addEventListener('contextmenu', (e) => e.preventDefault());     // a long press on a phone
 }
 
 // ================================================================== keep the page in step
@@ -196,10 +259,7 @@ export function sync() {
   // the display
   $('rdMode').textContent = S.mode.toUpperCase();
   $('rdTake').textContent = 'TAKE ' + pad(t.number, 3);
-  $('rdFrame').textContent = pad(t.head + 1, 3);
-  $('rdTotal').textContent = '/' + t.size;
-  $('rdTime').textContent = timecode(Math.max(0, t.head), set.fps);
-  const ann = { cam: S.camera, loop: set.loop, lapse: S.lapse, save: S.save };
+  const ann = { cam: S.camera, loop: set.loop || set.ping, lapse: S.lapse, save: S.save };
   for (const e of all('[data-ann]')) e.classList.toggle('on', ann[e.dataset.ann]);
   const lamp = document.querySelector('[data-ann=save]'), unsaved = S.save === 'failed' || S.save === 'off';
   lamp.classList.toggle('bad', unsaved); lamp.textContent = unsaved ? 'NOT SAVED' : 'SAVE';
@@ -216,10 +276,18 @@ export function sync() {
   const playing = S.mode === 'play';
   $('playIcon').setAttribute('href', playing ? '#i-stop' : '#i-play');
   $('playLabel').textContent = playing ? 'STOP' : 'PLAY';
-  const jog = $('jog');
+  $('screen').setAttribute('aria-label', S.mode === 'live' ? 'Live picture. Click to capture a frame.' : playing ? 'Playing. Click to stop.' : `Frame ${t.head + 1} of ${t.size}. Click to go back to the live picture.`);
+  if (aspect() !== shape) { shape = aspect(); layout(); }
+  drawHead();
+}
+// what follows the playhead; during playback nothing else needs redrawing
+function drawHead() {
+  const t = S.take, jog = $('jog');
+  $('rdFrame').textContent = pad(t.head + 1, 3);
+  $('rdTotal').textContent = '/' + t.size;
+  $('rdTime').textContent = timecode(Math.max(0, t.head), set.fps);
   jog.setAttribute('aria-valuemax', t.size); jog.setAttribute('aria-valuenow', t.head + 1);
-  $('screen').setAttribute('aria-label', S.mode === 'live' ? 'Live picture. Click to capture a frame.' : `Frame ${t.head + 1} of ${t.size}. Click to go back to the live picture.`);
-  if (aspect() !== shape) { shape = aspect(); layout(); } else drawStrip();
+  drawStrip();
 }
 
 // ================================================================== layout
@@ -251,7 +319,7 @@ export function layout() {
 }
 
 export function startUI() {
-  bind(); bindJog();
+  bind(); bindJog(); bindDrag();
   const names = { ' ': 'Space' };
   $('helpKeys').replaceChildren(...KEYS.map(([keys, text]) => {
     const row = document.createElement('div'), k = document.createElement('dt'), v = document.createElement('dd');
@@ -260,7 +328,7 @@ export function startUI() {
     row.append(k, v);
     return row;
   }));
-  onChange(sync);
+  onChange(sync, drawHead);
   strip.addEventListener('scroll', drawStrip, { passive: true });
   strip.addEventListener('wheel', (e) => { if (!e.deltaX) { e.preventDefault(); strip.scrollLeft += e.deltaY; } }, { passive: false });
   contrastAsked.addEventListener('change', sync);

@@ -83,6 +83,8 @@ export function picture(id) {
 }
 export function ahead(ids) { for (const id of ids) fetchFull(id); }
 export const ready = (id) => full.has(id);
+// how many pictures of this size can be held at once
+export const holds = (id) => { const e = images.get(id); return e ? Math.max(6, Math.floor(ROOM / weight({ width: e.w, height: e.h }))) : 6; };
 
 // ------------------------------------------------------------------ saving
 // The take and its new pictures go in together. While one save runs, the next

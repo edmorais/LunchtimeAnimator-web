@@ -8,8 +8,10 @@ class Quiet(http.server.SimpleHTTPRequestHandler):
     def log_message(self, *a): pass
     def end_headers(self): self.send_header('Cache-Control', 'no-store'); super().end_headers()
 
+class Server(http.server.ThreadingHTTPServer): request_queue_size = 128      # 5 by default: a page asks for more files than that at once
+
 def serve():
-    s = http.server.ThreadingHTTPServer(('127.0.0.1', 0), functools.partial(Quiet, directory=str(ROOT / 'dist')))
+    s = Server(('127.0.0.1', 0), functools.partial(Quiet, directory=str(ROOT / 'dist')))
     threading.Thread(target=s.serve_forever, daemon=True).start()
     return 'http://localhost:%d/' % s.server_port
 

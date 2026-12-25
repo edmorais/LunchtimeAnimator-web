@@ -1,13 +1,15 @@
 // Every key, button and remote ends here, so they can't behave differently.
 import { S, set, setSetting, cycle, highContrast } from './state.js';
-import { add, save } from './frames.js';
+import { add, save, ahead, ready, holds } from './frames.js';
+import { Player } from './player.js';
 import { source, grab, shapeProblem, startCamera, stopCamera, tune } from './camera.js';
 import { ask } from './dialogs.js';
 import { flash } from './monitor.js';
 import { pad } from './take.js';
 
 let changed = () => {};              // set by ui.js: redraw the controls
-export function onChange(fn) { changed = fn; }
+let moved = () => {};                // the same, but only the playhead has moved
+export function onChange(all, head) { changed = all; moved = head; }
 
 // Saves when the take is not what it was: every edit puts a new list in place.
 let kept = null;
@@ -29,8 +31,46 @@ export function say(msg, bad = false, ms = 2600) {
 const review = (i) => { if (S.take.empty) return; S.take.seek(i); S.mode = 'review'; };
 // Going live puts the playhead back on the last frame, unless new frames go
 // after this one: then it stays, and the onion skin shows what comes before.
-const live = () => { S.mode = 'live'; if (set.insert === 'end') S.take.seek(S.take.size - 1); };
+const live = () => {
+  if (set.insert === 'end') S.take.seek(S.take.size - 1);
+  else if (S.mode === 'play') S.take.seek(player.home);      // playing doesn't change where new frames go
+  S.mode = 'live';
+};
 const edited = () => { if (S.take.empty) S.mode = 'live'; };
+
+// ------------------------------------------------------------------ playback
+let player = null;                   // with .home, where the playhead was, and .wait, until when the first pictures may load
+function play(from, to) {
+  const t = S.take;
+  if (t.empty) return say('NOTHING TO PLAY');
+  const home = S.mode === 'play' ? player.home : t.head;
+  player = new Player(Math.max(0, from), to);
+  player.home = home; player.wait = performance.now() + 400;
+  t.seek(player.from); S.mode = 'play';
+}
+// over, or stopped: back to the live picture, or stay on the last frame shown
+function stop() {
+  if (S.mode !== 'play') return;
+  if (set.autolive) live(); else S.mode = 'review';
+}
+export function tick(now) {
+  if (S.mode !== 'play') return;
+  const t = S.take, was = t.head, first = t.id(player.from);
+  // as far ahead as half a second to a second, and never more than fits
+  const soon = player.next(Math.min(set.fps, Math.floor(holds(first) / 2)), set.loop, set.ping, now, set.fps).map((i) => t.id(i));
+  ahead(new Set(soon));
+  if (player.t === null && now < player.wait && !soon.slice(0, 5).every(ready)) return;     // a moment to load, for a clean start
+  const f = player.step(now, set.fps, set.loop, set.ping);
+  // it ends on the last frame, even if a slow screen skipped that one
+  if (f === null) { t.seek(player.from + player.n - 1); stop(); changed(); }
+  else if (f !== was) { t.seek(f); moved(); }
+}
+// Edits while playing: the frame meant has gone by, so only stop there.
+const still = (fn) => () => {
+  if (S.mode !== 'play') return fn();
+  S.mode = 'review'; say(`STOPPED ON FRAME ${S.take.head + 1}`);
+};
+
 const flag = (k, name) => () => { setSetting(k, !set[k]); say(`${name} ${set[k] ? 'ON' : 'OFF'}`); };
 const later = (what) => () => say(what + ' COMES IN A LATER STAGE');
 
@@ -45,21 +85,21 @@ const A = {
     edited(); flash();
     say(n > 1 ? `CAPTURED X${n}` : 'CAPTURED');
   },
-  DELETE() {
+  DELETE: still(() => {
     const t = S.take, i = t.head;
     if (!t.remove(i)) return say('NOTHING TO DELETE');
     edited(); say(`DELETED FRAME ${i + 1}`);
-  },
-  UNDO() { S.take.undo() ? (edited(), say('UNDONE')) : say('NOTHING TO UNDO'); },
-  REDO() { S.take.redo() ? (edited(), say('REDONE')) : say('NOTHING TO REDO'); },
-  DUP() { S.take.duplicate(S.take.head) ? (edited(), say('FRAME COPIED')) : say('NOTHING TO COPY'); },
-  MOVEL() { if (S.take.move(S.take.head, S.take.head - 1)) { S.mode = 'review'; say(`MOVED TO ${S.take.head + 1}`); } },
-  MOVER() { if (S.take.move(S.take.head, S.take.head + 1)) { S.mode = 'review'; say(`MOVED TO ${S.take.head + 1}`); } },
+  }),
+  UNDO() { if (S.mode === 'play') S.mode = 'review'; S.take.undo() ? (edited(), say('UNDONE')) : say('NOTHING TO UNDO'); },
+  REDO() { if (S.mode === 'play') S.mode = 'review'; S.take.redo() ? (edited(), say('REDONE')) : say('NOTHING TO REDO'); },
+  DUP: still(() => { S.take.duplicate(S.take.head) ? (edited(), say('FRAME COPIED')) : say('NOTHING TO COPY'); }),
+  MOVE({ from, to }) { if (S.take.move(from, to)) { S.mode = 'review'; say(`MOVED TO ${S.take.head + 1}`); } },
+  MOVEL: still(() => A.MOVE({ from: S.take.head, to: S.take.head - 1 })), MOVER: still(() => A.MOVE({ from: S.take.head, to: S.take.head + 1 })),
   STEPB() { review(S.take.head - 1); }, STEPF() { review(S.take.head + 1); },
   FIRST() { review(0); }, END() { review(S.take.size - 1); }, SEEK(i) { review(i); },
   LIVE() { live(); },
   FLIP(on) { S.flip = on; },
-  SCREEN() { S.mode === 'live' ? A.CAPTURE() : live(); },   // a click on the picture
+  SCREEN() { S.mode === 'live' ? A.CAPTURE() : S.mode === 'play' ? stop() : live(); },   // a click on the picture
   SET({ k, v }) {
     const was = set[k];
     setSetting(k, v);
@@ -72,6 +112,7 @@ const A = {
   MIRROR: flag('mirror', 'MIRROR'), GUIDES: flag('guides', 'GUIDES'), OSD: flag('osd', 'TEXT'),
   LOOP: flag('loop', 'LOOP'), PING: flag('ping', 'PING-PONG'), AUTOLIVE: flag('autolive', 'AUTO LIVE'),
   async NEWTAKE() {
+    stop();
     const t = S.take, n = t.size, name = (k) => 'TAKE ' + pad(k, 3);
     if (t.empty) return say(name(t.number) + ' IS ALREADY EMPTY');
     if (!await ask({ title: `START ${name(t.number + 1)}?`, yes: 'NEW TAKE', no: 'KEEP THIS ONE',
@@ -96,11 +137,13 @@ const A = {
     say('HIGH CONTRAST ' + (on ? 'ON' : 'OFF'));
   },
   HELP() { const d = document.getElementById('help'); d.open ? d.close() : d.showModal(); },
-  PLAY: later('PLAYBACK'), PLAYLAST: later('PLAYBACK'), LAPSE: later('TIME-LAPSE'),
+  PLAY() { S.mode === 'play' ? stop() : play(0, S.take.size - 1); },
+  PLAYLAST() { play(S.take.size - set.last, S.take.size - 1); },
+  LAPSE: later('TIME-LAPSE'),
   ADJUST: later('CAMERA ADJUST'), REMOTE: later('THE REMOTE KEY'), EXPORT: later('EXPORT'),
 };
 
-const EDITS = new Set(['CAPTURE', 'SCREEN', 'DELETE', 'UNDO', 'REDO', 'DUP', 'MOVEL', 'MOVER', 'NEWTAKE']);
+const EDITS = new Set(['CAPTURE', 'SCREEN', 'DELETE', 'UNDO', 'REDO', 'DUP', 'MOVE', 'MOVEL', 'MOVER', 'NEWTAKE']);
 export function action(id, arg) {
   if (!A[id]) throw new Error('No action ' + id);
   if (!S.ready && EDITS.has(id)) return say('OPENING THE TAKE…');
