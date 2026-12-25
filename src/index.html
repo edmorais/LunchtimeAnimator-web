@@ -44,6 +44,7 @@ try {
   <div class="corner">
     <button class="tiny" id="btInstall" hidden><svg viewBox="0 0 10 10" aria-hidden="true"><path d="M5 1v5M2.6 3.800 5 6.200 7.400 3.800M1.500 8.500h7"/></svg>INSTALL</button>
     <button class="tiny" id="btContrast" data-act="CONTRAST" title="High contrast on or off"><svg viewBox="0 0 10 10" aria-hidden="true"><circle cx="5" cy="5" r="3.8"/><path class="solid" d="M5 1.2a3.8 3.8 0 0 1 0 7.6z"/></svg>CONTRAST</button>
+    <button class="tiny q" id="btHelp" data-act="HELP" aria-label="Help and shortcuts" title="Help and shortcuts (H)">?</button>
   </div>
 
   <header class="display" aria-label="Status">
@@ -84,7 +85,7 @@ try {
     <button class="tab" role="tab" id="tab-play" data-tab="play" aria-controls="p-play">PLAY</button>
     <button class="tab" role="tab" id="tab-edit" data-tab="edit" aria-controls="p-edit">EDIT</button>
     <button class="tab" role="tab" id="tab-camera" data-tab="camera" aria-controls="p-camera">CAMERA</button>
-    <button class="tab" role="tab" id="tab-file" data-tab="file" aria-controls="p-file">FILE</button>
+    <button class="tab" role="tab" id="tab-export" data-tab="export" aria-controls="p-export">EXPORT</button>
   </nav>
 
   <div class="panels" id="panels">
@@ -155,9 +156,9 @@ try {
       <button class="key" data-act="ADJUST">ADJUST EXPOSURE, FOCUS…</button>
     </section>
 
-    <section class="panel" data-tab="file" id="p-file" aria-labelledby="h-file">
-      <h2 id="h-file">FILE</h2>
-      <div class="field inline"><h3 id="l-fmt">EXPORT AS</h3>
+    <section class="panel" data-tab="export" id="p-export" aria-labelledby="h-export">
+      <h2 id="h-export">EXPORT</h2>
+      <div class="field inline"><h3 id="l-fmt">FORMAT</h3>
         <div class="seg" role="group" aria-labelledby="l-fmt" data-key="fmt">
           <button class="key" data-v="png">PNG</button><button class="key" data-v="jpg">JPEG</button><button class="key" data-v="mp4">MP4</button></div></div>
       <div class="field" data-when="fmt=mp4"><h3 id="l-rate">BITRATE</h3>
@@ -171,7 +172,6 @@ try {
       <div class="field"><h3 id="l-qual">FRAME QUALITY</h3>
         <div class="seg" role="group" aria-labelledby="l-qual" data-key="quality">
           <button class="key" data-v="high">HIGH</button><button class="key" data-v="lossless">LOSSLESS</button></div></div>
-      <button class="key" data-act="HELP" title="Help (H)">HELP AND SHORTCUTS</button>
     </section>
     </div>
   </div>

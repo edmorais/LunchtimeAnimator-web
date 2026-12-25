@@ -47,6 +47,7 @@ with sync_playwright() as p:
     box = pg.locator('#jog').bounding_box(); pg.keyboard.press('Home'); pg.click('.fr >> nth=0')
     pg.mouse.move(box['x'] + 40, box['y'] + 15); pg.mouse.down(); pg.mouse.move(box['x'] + 76, box['y'] + 15, steps=4); pg.mouse.up()
     check(head() == 3, 'the jog moves three frames in 36 px', head())
+    act('HELP'); check(pg.locator('#help').is_visible(), 'the ? key opens the shortcuts'); pg.click('#help button'); check(not pg.locator('#help').is_visible(), 'and CLOSE closes them')
     pg.keyboard.press('h'); check(pg.locator('#help').is_visible(), 'H opens the shortcuts'); n = len(order())
     pg.keyboard.press('g'); check(not setting('guides'), 'shortcuts rest while a window is open')
     pg.keyboard.press('Escape'); check(not pg.locator('#help').is_visible() and len(order()) == n, 'Esc closes it and nothing is lost')

@@ -7,7 +7,7 @@ const KEY = PREFIX + ':settings';
 
 // every setting, its default and what it may be; anything else in storage is ignored
 const SPEC = {
-  tab: ['shoot', ['shoot', 'play', 'edit', 'camera', 'file']],
+  tab: ['shoot', ['shoot', 'play', 'edit', 'camera', 'export']],
   onion: ['1', ['0', '1', '3', 'diff']], mix: [45, 0, 100], exp: [1, [1, 2, 3]],
   timer: [0, [0, 2, 5, 10]], interval: [3, 0.5, 15],
   fps: [12, [8, 12, 15, 24]], last: [12, 4, 48],
