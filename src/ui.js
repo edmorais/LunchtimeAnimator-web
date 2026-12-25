@@ -1,0 +1,229 @@
+// The controls: connects the page to the actions, keeps it in step with the
+// state, and chooses the layout.
+import { S, set } from './state.js';
+import { action, onChange } from './actions.js';
+import { aspect, fit } from './monitor.js';
+import { thumb, picture } from './frames.js';
+import { pad, timecode } from './take.js';
+import { KEYS } from './input.js';
+
+const $ = (id) => document.getElementById(id);
+const all = (q) => [...document.querySelectorAll(q)];
+const device = $('device');
+
+// ================================================================== the page's controls
+//   data-act="X"      a key that does action X          (data-repeat: again while held)
+//   data-hold="X"     X is on while the key is held
+//   data-key="k"      a setting: a group of keys with data-v, or a fader
+//   data-toggle="k"   a setting that is on or off
+//   data-when="k=v"   shown only with that setting
+const TOGGLES = { loop: 'LOOP', ping: 'PING', autolive: 'AUTOLIVE', mirror: 'MIRROR', guides: 'GUIDES', osd: 'OSD', lapse: 'LAPSE' };
+
+function bind() {
+  for (const b of all('[data-act]')) {
+    if ('repeat' in b.dataset) holdToRepeat(b, () => action(b.dataset.act));
+    else b.addEventListener('click', () => action(b.dataset.act));
+  }
+  for (const b of all('[data-hold]')) {
+    const go = (on) => () => { if (S.flip !== on) action(b.dataset.hold, on); b.classList.toggle('pressed', on); };
+    b.addEventListener('pointerdown', (e) => { b.setPointerCapture(e.pointerId); go(true)(); });
+    for (const t of ['pointerup', 'pointercancel', 'lostpointercapture', 'blur']) b.addEventListener(t, go(false));
+    b.addEventListener('keydown', (e) => { if (e.key === 'Enter') { e.preventDefault(); go(true)(); } });
+    b.addEventListener('keyup', (e) => { if (e.key === 'Enter') go(false)(); });
+    b.addEventListener('contextmenu', (e) => e.preventDefault());     // a long press on a phone
+  }
+  for (const b of all('[data-toggle]')) b.addEventListener('click', () => action(TOGGLES[b.dataset.toggle]));
+  for (const g of all('.seg')) g.addEventListener('click', (e) => {
+    const b = e.target.closest('[data-v]');
+    if (b) action('SET', { k: g.dataset.key, v: b.dataset.v });
+  });
+  for (const f of all('input[type=range]')) f.addEventListener('input', () => action('SET', { k: f.dataset.key, v: f.value }));
+
+  const tabs = all('.tab');
+  tabs.forEach((t, i) => {
+    t.addEventListener('click', () => { action('SET', { k: 'tab', v: t.dataset.tab }); $('panels').scrollTop = 0; });
+    t.addEventListener('keydown', (e) => {
+      const to = { ArrowLeft: i - 1, ArrowRight: i + 1, Home: 0, End: tabs.length - 1 }[e.key];
+      if (to === undefined) return;
+      e.preventDefault();
+      const n = tabs[(to + tabs.length) % tabs.length];
+      n.focus(); n.click();
+    });
+  });
+
+  const screen = $('screen');
+  screen.addEventListener('click', () => action('SCREEN'));
+  let turned = 0;
+  $('monitor').addEventListener('wheel', (e) => {       // the wheel steps through frames
+    e.preventDefault();
+    turned += e.deltaY;
+    while (Math.abs(turned) >= 50) { action(turned > 0 ? 'STEPF' : 'STEPB'); turned -= Math.sign(turned) * 50; }
+  }, { passive: false });
+}
+
+function holdToRepeat(b, fn) {
+  let t = 0;
+  const stop = () => clearTimeout(t);
+  b.addEventListener('pointerdown', (e) => {
+    if (e.button) return;
+    fn();
+    t = setTimeout(function again() { fn(); t = setTimeout(again, 90); }, 400);
+  });
+  for (const n of ['pointerup', 'pointercancel', 'pointerleave', 'blur']) b.addEventListener(n, stop);
+  b.addEventListener('click', (e) => { if (e.detail === 0) fn(); });    // the keyboard, or a screen reader
+  b.addEventListener('contextmenu', (e) => e.preventDefault());
+}
+
+// ================================================================== the jog
+function bindJog() {
+  const jog = $('jog'), STEP = 12;
+  let from = null, x = 0;
+  jog.addEventListener('pointerdown', (e) => { jog.setPointerCapture(e.pointerId); from = { x: e.clientX, head: S.take.head, at: x }; });
+  jog.addEventListener('pointermove', (e) => {
+    if (!from) return;
+    const d = e.clientX - from.x, to = Math.max(0, Math.min(S.take.size - 1, from.head + Math.round(d / STEP)));
+    x = from.at + d;
+    $('jogIn').style.setProperty('--jx', x + 'px');
+    if (!S.take.empty && to !== S.take.head) action('SEEK', to);
+  });
+  for (const n of ['pointerup', 'pointercancel']) jog.addEventListener(n, () => { from = null; });
+  jog.addEventListener('keydown', (e) => {
+    const id = { ArrowLeft: 'STEPB', ArrowDown: 'STEPB', ArrowRight: 'STEPF', ArrowUp: 'STEPF', Home: 'FIRST', End: 'END' }[e.key];
+    if (id) { e.preventDefault(); action(id); }
+  });
+}
+
+// ================================================================== the filmstrip
+// Only the frames in view are in the page, so a take can be thousands long.
+const strip = $('strip'), stripIn = $('stripIn'), made = new Map();
+let stripHead = -1;
+function cellWidth() {
+  const t = S.take, p = !t.empty && picture(t.id(0));
+  return Math.round(stripIn.clientHeight * (p ? p.width / p.height : 16 / 9)) + 4;
+}
+function drawStrip() {
+  const t = S.take, w = cellWidth();
+  $('stripEmpty').hidden = !t.empty;
+  stripIn.style.width = Math.max(0, t.size * w - 4) + 'px';
+  if (t.head !== stripHead) {                            // keep the current frame in view
+    stripHead = t.head;
+    const l = t.head * w, view = strip.clientWidth - 12;
+    if (l < strip.scrollLeft) strip.scrollLeft = l;
+    else if (l + w > strip.scrollLeft + view) strip.scrollLeft = l + w - view;
+  }
+  const a = Math.max(0, Math.floor(strip.scrollLeft / w) - 2), b = Math.min(t.size, Math.ceil((strip.scrollLeft + strip.clientWidth) / w) + 2);
+  for (const [i, el] of made) if (i < a || i >= b) { el.remove(); made.delete(i); }
+  for (let i = a; i < b; i++) {
+    let el = made.get(i);
+    if (!el) {
+      el = document.createElement('button');
+      el.className = 'fr'; el.tabIndex = -1;
+      el.append(document.createElement('canvas'), document.createElement('b'));
+      el.lastChild.textContent = i + 1;
+      el.addEventListener('click', () => action('SEEK', i));
+      made.set(i, el); stripIn.append(el);
+    }
+    el.style.left = i * w + 'px'; el.style.width = w - 4 + 'px';
+    el.classList.toggle('on', i === t.head);
+    el.classList.toggle('held', i > 0 && t.id(i) === t.id(i - 1));
+    el.setAttribute('aria-label', 'Frame ' + (i + 1));
+    if (i === t.head) el.setAttribute('aria-current', 'true'); else el.removeAttribute('aria-current');
+    if (el.dataset.id !== String(t.id(i))) {
+      const src = thumb(t.id(i)), c = el.firstChild;
+      if (src) { c.width = src.width; c.height = src.height; c.getContext('2d').drawImage(src, 0, 0); el.dataset.id = t.id(i); }
+    }
+  }
+}
+
+// ================================================================== keep the page in step
+const contrastAsked = matchMedia('(prefers-contrast: more)');
+export function applyContrast() {
+  const on = set.contrast === 'on' || (set.contrast === 'auto' && contrastAsked.matches);
+  if (on) document.documentElement.dataset.contrast = 'more'; else delete document.documentElement.dataset.contrast;
+}
+
+let msgT = 0;
+export function sync() {
+  const t = S.take;
+  device.dataset.mode = S.mode;
+  applyContrast();
+  for (const g of all('.seg')) for (const b of g.children) {
+    const on = b.dataset.v === String(set[g.dataset.key]);
+    b.classList.toggle('latched', on); b.setAttribute('aria-pressed', on);
+  }
+  for (const b of all('[data-toggle]')) {
+    const k = b.dataset.toggle, on = k === 'lapse' ? S.lapse : set[k];
+    b.classList.toggle('latched', on); b.setAttribute('aria-pressed', on);
+  }
+  for (const f of all('input[type=range]')) {
+    const v = set[f.dataset.key], text = v.toFixed(f.dataset.dec || 0) + f.dataset.unit;
+    f.value = v;
+    f.style.setProperty('--p', (v - f.min) / (f.max - f.min));
+    f.setAttribute('aria-valuetext', text);
+    f.previousElementSibling.textContent = text;
+  }
+  for (const e of all('[data-when]')) e.hidden = !e.dataset.when.split('&').every((c) => { const [k, v] = c.split('='); return set[k] === v; });
+  for (const b of all('.tab')) { const on = b.dataset.tab === set.tab; b.setAttribute('aria-selected', on); b.tabIndex = on ? 0 : -1; }
+  for (const p of all('.panel')) p.classList.toggle('on', p.dataset.tab === set.tab);
+
+  // the display
+  $('rdMode').textContent = S.mode.toUpperCase();
+  $('rdTake').textContent = 'TAKE ' + pad(t.number, 3);
+  $('rdFrame').textContent = pad(t.head + 1, 3);
+  $('rdTotal').textContent = '/' + t.size;
+  $('rdTime').textContent = timecode(Math.max(0, t.head), set.fps);
+  const ann = { cam: S.camera, loop: set.loop, lapse: S.lapse, save: false };
+  for (const e of all('[data-ann]')) e.classList.toggle('on', ann[e.dataset.ann]);
+  const left = S.msgUntil - performance.now(), msg = $('rdMsg'), text = left > 0 ? S.msg : '';
+  if (msg.textContent !== text) msg.textContent = text;
+  msg.classList.toggle('bad', S.msgBad);
+  clearTimeout(msgT);
+  if (left > 0) msgT = setTimeout(sync, left + 20);
+
+  const playing = S.mode === 'play';
+  $('playIcon').setAttribute('href', playing ? '#i-stop' : '#i-play');
+  $('playLabel').textContent = playing ? 'STOP' : 'PLAY';
+  const jog = $('jog');
+  jog.setAttribute('aria-valuemax', t.size); jog.setAttribute('aria-valuenow', t.head + 1);
+  $('screen').setAttribute('aria-label', S.mode === 'live' ? 'Live picture. Click to capture a frame.' : `Frame ${t.head + 1} of ${t.size}. Click to go back to the live picture.`);
+  drawStrip();
+}
+
+// ================================================================== layout
+export function layout() {
+  const W = document.documentElement.clientWidth, H = innerHeight;
+  const mode = W >= 1180 && H >= 800 && W / H >= 1.2 ? 'desk' : W / H >= 1.05 && W >= 560 ? 'land' : 'port';
+  device.dataset.layout = mode;
+  const a = aspect(), inner = device.clientWidth - 2 * parseFloat(getComputedStyle(device).paddingLeft);
+  if (mode === 'port') {
+    // the picture's full width if it is wide; an upright one gets under half the height
+    device.style.setProperty('--mh', Math.round(Math.max(150, Math.min(inner / a, H * .44))) + 'px');
+  } else if (mode === 'land') {
+    const room = device.clientHeight - 40 - $('monitor').parentElement.querySelector('.film').offsetHeight;
+    device.style.setProperty('--lw', Math.round(Math.max(inner * .42, Math.min(room * a, inner * (W < 900 ? .56 : .63), inner - 330))) + 'px');
+  } else {
+    device.style.setProperty('--rw', Math.round(Math.max(560, Math.min(760, inner * .42))) + 'px');
+  }
+  fit();
+  drawStrip();
+}
+
+export function startUI() {
+  bind(); bindJog();
+  const names = { ' ': 'Space' };
+  $('helpKeys').replaceChildren(...KEYS.map(([keys, text]) => {
+    const row = document.createElement('div'), k = document.createElement('dt'), v = document.createElement('dd');
+    k.textContent = keys.slice(0, 2).map((s) => names[s] || s.replace(/\b[a-z]$/, (c) => c.toUpperCase())).join('  ');
+    v.textContent = text;
+    row.append(k, v);
+    return row;
+  }));
+  onChange(sync);
+  strip.addEventListener('scroll', drawStrip, { passive: true });
+  strip.addEventListener('wheel', (e) => { if (!e.deltaX) { e.preventDefault(); strip.scrollLeft += e.deltaY; } }, { passive: false });
+  contrastAsked.addEventListener('change', sync);
+  addEventListener('resize', layout);
+  document.fonts?.ready.then(layout);
+  sync();
+  layout();
+}

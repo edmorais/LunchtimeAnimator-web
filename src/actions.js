@@ -1,0 +1,63 @@
+// Every key, button and remote ends here, so they can't behave differently.
+import { S, set, setSetting, cycle } from './state.js';
+import { add, keepOnly } from './frames.js';
+import { grab } from './camera.js';
+import { flash } from './monitor.js';
+import { pad } from './take.js';
+
+let changed = () => {};              // set by ui.js: redraw the controls
+export function onChange(fn) { changed = fn; }
+
+export function say(msg, bad = false, ms = 2600) {
+  S.msg = msg; S.msgBad = bad; S.msgUntil = performance.now() + ms;
+  changed();
+}
+
+const review = (i) => { if (S.take.empty) return; S.take.seek(i); S.mode = 'review'; };
+// Going live puts the playhead back on the last frame, unless new frames go
+// after this one: then it stays, and the onion skin shows what comes before.
+const live = () => { S.mode = 'live'; if (set.insert === 'end') S.take.seek(S.take.size - 1); };
+const edited = () => { if (S.take.empty) S.mode = 'live'; keepOnly(S.take.live()); };
+const flag = (k, name) => () => { setSetting(k, !set[k]); say(`${name} ${set[k] ? 'ON' : 'OFF'}`); };
+const later = (what) => () => say(what + ' COMES IN A LATER STAGE');
+
+const A = {
+  CAPTURE() {
+    const t = S.take, n = set.exp;
+    if (S.mode !== 'live') live();
+    t.insert(add(grab(set.mirror)), n, set.insert === 'end' ? t.size : t.head + 1);
+    edited(); flash();
+    say(n > 1 ? `CAPTURED X${n}` : 'CAPTURED');
+  },
+  DELETE() {
+    const t = S.take, i = t.head;
+    if (!t.remove(i)) return say('NOTHING TO DELETE');
+    edited(); say(`DELETED FRAME ${i + 1}`);
+  },
+  UNDO() { S.take.undo() ? (edited(), say('UNDONE')) : say('NOTHING TO UNDO'); },
+  REDO() { S.take.redo() ? (edited(), say('REDONE')) : say('NOTHING TO REDO'); },
+  DUP() { S.take.duplicate(S.take.head) ? (edited(), say('FRAME COPIED')) : say('NOTHING TO COPY'); },
+  MOVEL() { if (S.take.move(S.take.head, S.take.head - 1)) { S.mode = 'review'; say(`MOVED TO ${S.take.head + 1}`); } },
+  MOVER() { if (S.take.move(S.take.head, S.take.head + 1)) { S.mode = 'review'; say(`MOVED TO ${S.take.head + 1}`); } },
+  STEPB() { review(S.take.head - 1); }, STEPF() { review(S.take.head + 1); },
+  FIRST() { review(0); }, END() { review(S.take.size - 1); }, SEEK(i) { review(i); },
+  LIVE() { live(); },
+  FLIP(on) { S.flip = on; },
+  SCREEN() { S.mode === 'live' ? A.CAPTURE() : live(); },   // a click on the picture
+  SET({ k, v }) { setSetting(k, v); },
+  ONION() { setSetting('onion', cycle('onion')); say('ONION ' + (set.onion === '0' ? 'OFF' : set.onion.toUpperCase())); },
+  FPS() { setSetting('fps', cycle('fps')); say(set.fps + ' FPS'); },
+  MIX(d) { setSetting('mix', Math.max(0, Math.min(100, set.mix + d))); },
+  MIRROR: flag('mirror', 'MIRROR'), GUIDES: flag('guides', 'GUIDES'), OSD: flag('osd', 'TEXT'),
+  LOOP: flag('loop', 'LOOP'), PING: flag('ping', 'PING-PONG'), AUTOLIVE: flag('autolive', 'AUTO LIVE'),
+  NEWTAKE() { S.take.startNew(); S.mode = 'live'; edited(); say(`TAKE ${pad(S.take.number, 3)} IS EMPTY`); },
+  HELP() { const d = document.getElementById('help'); d.open ? d.close() : d.showModal(); },
+  PLAY: later('PLAYBACK'), PLAYLAST: later('PLAYBACK'), LAPSE: later('TIME-LAPSE'), CAMERA: later('THE CAMERA'),
+  ADJUST: later('CAMERA ADJUST'), REMOTE: later('THE REMOTE KEY'), EXPORT: later('EXPORT'),
+};
+
+export function action(id, arg) {
+  if (!A[id]) throw new Error('No action ' + id);
+  A[id](arg);
+  changed();
+}

@@ -1,0 +1,187 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Lunchtime Animator</title>
+<meta name="description" content="A stop-motion studio in your browser: onion skin, instant playback, frame editing, and export to image sequences or MP4.">
+<meta name="theme-color" content="#171a20">
+<meta name="color-scheme" content="dark">
+<!--HEAD-->
+<link rel="preload" href="fonts/saira-semi-condensed-latin-600-normal.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="app.css">
+<script>
+// before the first paint, so a high-contrast user never sees the other look
+try {
+  var c = (JSON.parse(localStorage.getItem('lunchtime-animator:settings')) || {}).contrast || 'auto';
+  if (c === 'on' || (c === 'auto' && matchMedia('(prefers-contrast: more)').matches)) document.documentElement.dataset.contrast = 'more';
+} catch (e) {}
+</script>
+<script type="module" src="main.js"></script>
+</head>
+<body>
+
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+  <symbol id="i-rec" viewBox="0 0 24 24"><circle class="solid" cx="12" cy="12" r="7"/></symbol>
+  <symbol id="i-trash" viewBox="0 0 24 24"><path d="M5 7h14M9.5 7V4.5h5V7M7 7l1 12.5h8L17 7M10.4 10.5v5.5M13.6 10.5v5.5"/></symbol>
+  <symbol id="i-undo" viewBox="0 0 24 24"><path d="M8.5 5 4.5 9l4 4M4.5 9H14a5 5 0 0 1 0 10H9"/></symbol>
+  <symbol id="i-redo" viewBox="0 0 24 24"><path d="M15.5 5l4 4-4 4M19.5 9H10a5 5 0 0 0 0 10h5"/></symbol>
+  <symbol id="i-back" viewBox="0 0 24 24"><path class="solid" d="M16.5 5.5v13L8 12z"/><path d="M5.5 5.5v13"/></symbol>
+  <symbol id="i-fwd" viewBox="0 0 24 24"><path class="solid" d="M7.5 5.5v13L16 12z"/><path d="M18.5 5.5v13"/></symbol>
+  <symbol id="i-flip" viewBox="0 0 24 24"><path d="M4.5 7h9v9h-9zM10.5 16v2.500h9v-9h-6"/></symbol>
+  <symbol id="i-play" viewBox="0 0 24 24"><path class="solid" d="M7.500 5v14L18.500 12z"/></symbol>
+  <symbol id="i-stop" viewBox="0 0 24 24"><path class="solid" d="M6.500 6.500h11v11h-11z"/></symbol>
+  <symbol id="i-last" viewBox="0 0 24 24"><path class="solid" d="M11 6v12l8-6z"/><path d="M4.500 8v8M7.500 8v8"/></symbol>
+  <symbol id="i-live" viewBox="0 0 24 24"><path d="M3.500 7.500h11.500v9.500H3.500zM15 11l5.500-3v8.500l-5.500-3"/></symbol>
+  <symbol id="i-dup" viewBox="0 0 24 24"><path d="M4.500 4.500h10v10h-10zM9 17v2.500h10.500V9H17M9.500 7v5M7 9.500h5"/></symbol>
+  <symbol id="i-left" viewBox="0 0 24 24"><path d="M19 12H5.500M10.500 6.500 5 12l5.500 5.500"/></symbol>
+  <symbol id="i-right" viewBox="0 0 24 24"><path d="M5 12h13.500M13.500 6.500 19 12l-5.500 5.500"/></symbol>
+</svg>
+
+<div class="stage">
+<main class="device" id="device" data-layout="port" data-mode="live">
+  <h1 class="brand"><span>LUNCHTIME ANIMATOR</span><small>STOP-MOTION STATION</small></h1>
+  <button class="instkey" id="btInstall" hidden><svg viewBox="0 0 10 10" aria-hidden="true"><path d="M5 1v5M2.6 3.800 5 6.200 7.400 3.800M1.500 8.500h7"/></svg>INSTALL</button>
+
+  <header class="display" aria-label="Status">
+    <div class="rd-main"><b id="rdMode">LIVE</b><span id="rdTake">TAKE 001</span><span class="anns" aria-hidden="true"><i data-ann="cam">CAM</i><i data-ann="loop">LOOP</i><i data-ann="lapse">LAPSE</i><i data-ann="save">SAVE</i></span></div>
+    <div class="rd-sub"><span id="rdTime">00:00:00</span><span class="rd-msg" id="rdMsg" role="status"></span></div>
+    <div class="rd-count"><span class="big" id="rdFrame">000</span><span class="unit"><span id="rdTotal">/0</span><span>FRAME</span></span></div>
+  </header>
+
+  <section class="monitor" id="monitor" aria-label="Monitor">
+    <canvas id="screen" tabindex="0" role="img" aria-label="Camera picture. Click to capture a frame."></canvas>
+    <div class="osd" id="osd" aria-hidden="true">
+      <div class="osd-tl" id="osdTL"></div>
+      <div class="osd-tr" id="osdTR"></div>
+      <div class="osd-bl" id="osdBL"></div>
+    </div>
+    <div class="flash" id="flash"></div>
+  </section>
+
+  <section class="film" aria-label="Filmstrip">
+    <div class="strip" id="strip" tabindex="0" role="group" aria-label="Frames. Click one to look at it."><div class="strip-in" id="stripIn"></div></div>
+    <p class="strip-empty" id="stripEmpty">Your frames appear here. Press CAPTURE to take the first one.</p>
+  </section>
+
+  <section class="transport" aria-label="Capture and transport">
+    <button class="key tall undo" data-act="UNDO" title="Undo (Z)"><svg><use href="#i-undo"/></svg><span>UNDO</span></button>
+    <button class="key tall capture" data-act="CAPTURE" title="Capture a frame (Space)"><svg><use href="#i-rec"/></svg><span>CAPTURE</span></button>
+    <button class="key tall delete" data-act="DELETE" title="Delete this frame (Backspace)"><svg><use href="#i-trash"/></svg><span>DELETE</span></button>
+    <button class="key tkey" data-act="STEPB" data-repeat title="Back one frame (←)"><svg><use href="#i-back"/></svg><span>BACK</span></button>
+    <button class="key tkey" data-act="STEPF" data-repeat title="Forward one frame (→)"><svg><use href="#i-fwd"/></svg><span>FWD</span></button>
+    <button class="key tkey" data-hold="FLIP" title="Hold to compare with the last frame (Tab)"><svg><use href="#i-flip"/></svg><span>FLIP</span></button>
+    <button class="key tkey play" data-act="PLAY" title="Play the whole take (P)"><svg><use id="playIcon" href="#i-play"/></svg><span id="playLabel">PLAY</span></button>
+    <button class="key tkey" data-act="PLAYLAST" title="Play the last frames (L)"><svg><use href="#i-last"/></svg><span>LAST</span></button>
+    <button class="key tkey" data-act="LIVE" title="Back to the live picture"><svg><use href="#i-live"/></svg><span>LIVE</span></button>
+  </section>
+
+  <nav class="tabs" id="tabs" role="tablist" aria-label="Control pages">
+    <button class="tab" role="tab" id="tab-shoot" data-tab="shoot" aria-controls="p-shoot">SHOOT</button>
+    <button class="tab" role="tab" id="tab-play" data-tab="play" aria-controls="p-play">PLAY</button>
+    <button class="tab" role="tab" id="tab-edit" data-tab="edit" aria-controls="p-edit">EDIT</button>
+    <button class="tab" role="tab" id="tab-camera" data-tab="camera" aria-controls="p-camera">CAMERA</button>
+    <button class="tab" role="tab" id="tab-file" data-tab="file" aria-controls="p-file">FILE</button>
+  </nav>
+
+  <div class="panels" id="panels">
+    <div class="pcol">
+    <section class="panel" data-tab="shoot" id="p-shoot" aria-labelledby="h-shoot">
+      <h2 id="h-shoot">SHOOT</h2>
+      <div class="field"><h3 id="l-onion">ONION SKIN</h3>
+        <div class="seg" role="group" aria-labelledby="l-onion" data-key="onion">
+          <button class="key" data-v="0">OFF</button><button class="key" data-v="1">1</button><button class="key" data-v="3">3</button><button class="key" data-v="diff">DIFF</button></div></div>
+      <label class="fader"><span class="lab">MIX</span><output></output><input type="range" data-key="mix" min="0" max="100" data-unit="%"></label>
+      <div class="field"><h3 id="l-exp">EXPOSURE</h3>
+        <div class="seg two" role="group" aria-labelledby="l-exp" data-key="exp">
+          <button class="key" data-v="1"><b>1</b><span>ONES</span></button><button class="key" data-v="2"><b>2</b><span>TWOS</span></button><button class="key" data-v="3"><b>3</b><span>THREES</span></button></div></div>
+      <div class="field"><h3 id="l-timer">SELF-TIMER</h3>
+        <div class="seg" role="group" aria-labelledby="l-timer" data-key="timer">
+          <button class="key" data-v="0">OFF</button><button class="key" data-v="2">2 S</button><button class="key" data-v="5">5 S</button><button class="key" data-v="10">10 S</button></div></div>
+      <div class="pair">
+        <button class="key" data-toggle="lapse"><i class="led"></i>LAPSE</button>
+        <label class="fader"><span class="lab">INTERVAL</span><output></output><input type="range" data-key="interval" min="0.5" max="15" step="0.5" data-unit=" S" data-dec="1"></label>
+      </div>
+      <button class="key" data-act="REMOTE">SET REMOTE KEY</button>
+    </section>
+
+    <section class="panel" data-tab="play" id="p-play" aria-labelledby="h-play">
+      <h2 id="h-play">PLAY</h2>
+      <div class="field"><h3 id="l-fps">FRAME RATE</h3>
+        <div class="seg" role="group" aria-labelledby="l-fps" data-key="fps">
+          <button class="key" data-v="8">8</button><button class="key" data-v="12">12</button><button class="key" data-v="15">15</button><button class="key" data-v="24">24</button></div></div>
+      <div class="row">
+        <button class="key" data-toggle="loop"><i class="led"></i>LOOP</button>
+        <button class="key" data-toggle="ping"><i class="led"></i>PING-PONG</button>
+        <button class="key" data-toggle="autolive"><i class="led"></i>AUTO LIVE</button>
+      </div>
+      <label class="fader"><span class="lab">PLAY LAST</span><output></output><input type="range" data-key="last" min="4" max="48" data-unit=" FR"></label>
+      <div class="field"><h3>JOG</h3>
+        <div class="jog" id="jog" role="slider" tabindex="0" aria-label="Jog through the frames" aria-valuemin="0" aria-valuemax="0" aria-valuenow="0"><div class="jog-in" id="jogIn"></div></div></div>
+    </section>
+    </div>
+
+    <div class="pcol">
+    <section class="panel" data-tab="edit" id="p-edit" aria-labelledby="h-edit">
+      <h2 id="h-edit">EDIT</h2>
+      <div class="field"><h3 id="l-ins">NEW FRAMES GO</h3>
+        <div class="seg" role="group" aria-labelledby="l-ins" data-key="insert">
+          <button class="key" data-v="end">AT THE END</button><button class="key" data-v="head">AFTER THIS ONE</button></div></div>
+      <div class="row">
+        <button class="key ikey" data-act="MOVEL" title="Move this frame earlier (Shift+←)"><svg><use href="#i-left"/></svg><span>MOVE</span></button>
+        <button class="key ikey" data-act="MOVER" title="Move this frame later (Shift+→)"><svg><use href="#i-right"/></svg><span>MOVE</span></button>
+        <button class="key ikey" data-act="DUP" title="Duplicate this frame (D)"><svg><use href="#i-dup"/></svg><span>COPY</span></button>
+        <button class="key ikey" data-act="REDO" title="Redo (Shift+Z)"><svg><use href="#i-redo"/></svg><span>REDO</span></button>
+      </div>
+    </section>
+
+    <section class="panel" data-tab="camera" id="p-camera" aria-labelledby="h-camera">
+      <h2 id="h-camera">CAMERA</h2>
+      <div class="pair src">
+        <label class="lcd"><small>SOURCE</small><select id="source" aria-label="Camera"><option value="test">TEST CARD</option></select></label>
+        <button class="key" data-act="CAMERA" id="btCam">START</button>
+      </div>
+      <div class="field"><h3 id="l-size">PICTURE SIZE</h3>
+        <div class="seg" role="group" aria-labelledby="l-size" data-key="size">
+          <button class="key" data-v="480">480</button><button class="key" data-v="720">720</button><button class="key" data-v="1080">1080</button><button class="key" data-v="max">MAX</button></div></div>
+      <div class="row">
+        <button class="key" data-toggle="mirror"><i class="led"></i>MIRROR</button>
+        <button class="key" data-toggle="guides"><i class="led"></i>GUIDES</button>
+        <button class="key" data-toggle="osd"><i class="led"></i>TEXT</button>
+      </div>
+      <button class="key" data-act="ADJUST">ADJUST EXPOSURE, FOCUS…</button>
+    </section>
+
+    <section class="panel" data-tab="file" id="p-file" aria-labelledby="h-file">
+      <h2 id="h-file">FILE</h2>
+      <div class="field inline"><h3 id="l-fmt">EXPORT AS</h3>
+        <div class="seg" role="group" aria-labelledby="l-fmt" data-key="fmt">
+          <button class="key" data-v="png">PNG</button><button class="key" data-v="jpg">JPEG</button><button class="key" data-v="mp4">MP4</button></div></div>
+      <div class="field" data-when="fmt=mp4"><h3 id="l-rate">BITRATE</h3>
+        <div class="seg" role="group" aria-labelledby="l-rate" data-key="rate">
+          <button class="key" data-v="low">LOW</button><button class="key" data-v="med">MED</button><button class="key" data-v="high">HIGH</button><button class="key" data-v="custom">CUSTOM</button></div></div>
+      <label class="fader" data-when="fmt=mp4&rate=custom"><span class="lab">TARGET BITRATE</span><output></output><input type="range" data-key="mbps" min="1" max="50" data-unit=" MBPS"></label>
+      <div class="row">
+        <button class="key main" data-act="EXPORT" title="Export the take (E)">EXPORT</button>
+        <button class="key" data-act="NEWTAKE" title="Start a new take (N)">NEW TAKE</button>
+      </div>
+      <div class="field"><h3 id="l-qual">FRAME QUALITY</h3>
+        <div class="seg" role="group" aria-labelledby="l-qual" data-key="quality">
+          <button class="key" data-v="high">HIGH</button><button class="key" data-v="lossless">LOSSLESS</button></div></div>
+      <div class="field"><h3 id="l-con">CONTRAST</h3>
+        <div class="seg" role="group" aria-labelledby="l-con" data-key="contrast">
+          <button class="key" data-v="auto">AUTO</button><button class="key" data-v="on">HIGH</button><button class="key" data-v="off">NORMAL</button></div></div>
+      <button class="key" data-act="HELP" title="Help (H)">HELP AND SHORTCUTS</button>
+    </section>
+    </div>
+  </div>
+</main>
+</div>
+
+<dialog class="sheet" id="help" aria-labelledby="h-help">
+  <h2 id="h-help">KEYBOARD SHORTCUTS</h2>
+  <dl class="keys" id="helpKeys"></dl>
+  <form method="dialog"><button class="key main">CLOSE</button></form>
+</dialog>
+</body>
+</html>

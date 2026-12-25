@@ -1,0 +1,52 @@
+// What the app is doing and how it is set. Settings are kept in the browser;
+// the rest starts again with the page.
+import { Take } from './take.js';
+
+export const PREFIX = 'lunchtime-animator';     // never change: people would lose their work
+const KEY = PREFIX + ':settings';
+
+// every setting, its default and what it may be; anything else in storage is ignored
+const SPEC = {
+  tab: ['shoot', ['shoot', 'play', 'edit', 'camera', 'file']],
+  onion: ['1', ['0', '1', '3', 'diff']], mix: [45, 0, 100], exp: [1, [1, 2, 3]],
+  timer: [0, [0, 2, 5, 10]], interval: [3, 0.5, 15],
+  fps: [12, [8, 12, 15, 24]], last: [12, 4, 48],
+  loop: [false], ping: [false], autolive: [true],
+  insert: ['end', ['end', 'head']],
+  size: ['720', ['480', '720', '1080', 'max']], mirror: [false], guides: [false], osd: [true],
+  fmt: ['mp4', ['png', 'jpg', 'mp4']], rate: ['med', ['low', 'med', 'high', 'custom']], mbps: [8, 1, 50],
+  quality: ['high', ['high', 'lossless']], contrast: ['auto', ['auto', 'on', 'off']],
+};
+function valid(k, v) {
+  const [d, a, b] = SPEC[k];
+  if (typeof v !== typeof d) return false;
+  return Array.isArray(a) ? a.includes(v) : typeof d !== 'number' || (v >= a && v <= b);
+}
+
+export const set = Object.fromEntries(Object.entries(SPEC).map(([k, s]) => [k, s[0]]));
+try {
+  const saved = JSON.parse(localStorage.getItem(KEY)) || {};
+  for (const k in saved) if (k in SPEC && valid(k, saved[k])) set[k] = saved[k];
+} catch { /* a private window, or damaged storage: use the defaults */ }
+
+// Returns false for a value the setting can't have. Text from the page's
+// attributes is turned into the setting's own type.
+export function setSetting(k, v) {
+  if (!(k in SPEC)) return false;
+  if (typeof SPEC[k][0] === 'number') v = Number(v);
+  if (!valid(k, v)) return false;
+  set[k] = v;
+  try { localStorage.setItem(KEY, JSON.stringify(set)); } catch { /* not kept, still works */ }
+  return true;
+}
+export function cycle(k) { const o = SPEC[k][1]; return o[(o.indexOf(set[k]) + 1) % o.length]; }
+
+export const S = {
+  mode: 'live',                      // live | review | play
+  take: new Take(),
+  flip: false,                       // FLIP held: show the last frame in place of the live picture
+  lapse: false,
+  camera: false,                     // a camera is running, not the test card
+  source: 'TEST CARD',
+  msg: '', msgBad: false, msgUntil: 0,
+};
