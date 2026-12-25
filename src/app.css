@@ -97,15 +97,15 @@ button, select { font: inherit; color: inherit; }
 .brand { position: absolute; top: 9px; left: calc(var(--pad) + 1px); display: flex; gap: 18px; align-items: baseline;
   pointer-events: none; font-weight: 600; font-size: 11px; letter-spacing: .3em; line-height: 1; color: #a8b2c4; }
 .brand small { font-size: 9.5px; letter-spacing: .26em; color: #909bae; font-weight: 600; }
-/* tiny keys in the case's top margin; the area that takes a tap is larger than the key */
-.corner { position: absolute; z-index: 2; top: 4px; right: var(--pad); display: flex; gap: 12px; }
-.tiny { position: relative; height: 20px; padding: 0 8px 0 6px; display: inline-flex; align-items: center; gap: 5px;
-  border-radius: var(--r); border: var(--bw) solid var(--edge); cursor: pointer; background: var(--shade-key) var(--key); box-shadow: inset 0 1px 0 rgba(255,255,255,.17), 0 1px 0 #06070a;
+/* tiny keys in the case's top margin, each with its name on the left; the area that takes a tap is larger than both */
+.corner { position: absolute; z-index: 2; top: 4px; right: var(--pad); display: flex; gap: 14px; }
+.tiny { position: relative; height: 20px; padding: 0; border: 0; background: none; display: inline-flex; align-items: center; gap: 6px; cursor: pointer;
   font-weight: 600; font-size: 10px; line-height: 1; letter-spacing: .16em; color: #c2cad7; touch-action: manipulation; }
-.tiny.q { width: 24px; padding: 0; justify-content: center; font-size: 13px; font-weight: 700; letter-spacing: 0; color: var(--vfd); }
-.tiny::after { content: ""; position: absolute; inset: calc(-12px - var(--bw)) calc(-6px - var(--bw)) calc(-8px - var(--bw)); }   /* measured inside the outline */
-@media (hover: hover) { .tiny:hover { background-color: var(--key-hi); color: #fff; } }
-.tiny:active { transform: translateY(1px); }
+.tiny .cap { width: 24px; height: 20px; display: grid; place-items: center; border-radius: var(--r); border: var(--bw) solid var(--edge);
+  background: var(--shade-key) var(--key); box-shadow: inset 0 1px 0 rgba(255,255,255,.17), 0 1px 0 #06070a; font-size: 13px; font-weight: 700; letter-spacing: 0; color: var(--vfd); }
+.tiny::after { content: ""; position: absolute; inset: -12px -6px -8px; }
+@media (hover: hover) { .tiny:hover { color: #fff; } .tiny:hover .cap { background-color: var(--key-hi); } }
+.tiny:active .cap { transform: translateY(1px); }
 .tiny svg { width: 11px; height: 11px; fill: none; stroke: var(--vfd); stroke-width: 1.3; stroke-linecap: round; stroke-linejoin: round; } .tiny .solid { fill: var(--vfd); stroke: none; }
 
 /* ------------------------------------------------------------ the display */
@@ -282,11 +282,11 @@ button, select { font: inherit; color: inherit; }
   --ink: #fff; --ink-key: #fff; --ink-dim: #fff; --vfd: #5ff5ff; --live: #ff9d9d; --review: #ffd34d; --play: #7dff9b; --led-off: #000;
   --f-lcd: var(--f-label); --f-seg: var(--f-label);
 }
-[data-contrast="more"] :is(.device, .display, .key, .tab, .monitor, .sheet, .osd, .brand, .tiny, #rdMode) { box-shadow: none; text-shadow: none; }
+[data-contrast="more"] :is(.device, .display, .key, .tab, .monitor, .sheet, .osd, .brand, .tiny .cap, #rdMode) { box-shadow: none; text-shadow: none; }
 [data-contrast="more"] .stage { background: #000; }
 [data-contrast="more"] :is(.brand, .brand small, .tiny) { color: #fff; }
 [data-contrast="more"] :is(.device, .sheet, .tab, .jog) { border-color: #fff; }
-[data-contrast="more"] .tiny[aria-pressed="true"] { background: #fff; color: #000; } [data-contrast="more"] .tiny[aria-pressed="true"] svg { stroke: #000; } [data-contrast="more"] .tiny[aria-pressed="true"] .solid { fill: #000; }
+[data-contrast="more"] .tiny[aria-pressed="true"] .cap { background: #fff; } [data-contrast="more"] .tiny[aria-pressed="true"] svg { stroke: #000; } [data-contrast="more"] .tiny[aria-pressed="true"] .solid { fill: #000; }
 [data-contrast="more"] .device:not([data-layout="desk"]) .panels, [data-contrast="more"] .device[data-layout="desk"] .panel { background: #000; border-color: #fff; box-shadow: none; }
 [data-contrast="more"] .display, [data-contrast="more"] .fader output, [data-contrast="more"] .lcd select { font-weight: 600; }
 [data-contrast="more"] .rd-count .big { font-weight: 700; } [data-contrast="more"] .rd-count .big::before { content: none; }
