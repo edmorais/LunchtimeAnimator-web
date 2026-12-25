@@ -39,6 +39,7 @@ export function setSetting(k, v) {
   try { localStorage.setItem(KEY, JSON.stringify(set)); } catch { /* not kept, still works */ }
   return true;
 }
+export const highContrast = () => set.contrast === 'on' || (set.contrast === 'auto' && matchMedia('(prefers-contrast: more)').matches);
 export function cycle(k) { const o = SPEC[k][1]; return o[(o.indexOf(set[k]) + 1) % o.length]; }
 
 export const S = {

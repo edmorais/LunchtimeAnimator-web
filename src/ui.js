@@ -1,6 +1,6 @@
 // The controls: connects the page to the actions, keeps it in step with the
 // state, and chooses the layout.
-import { S, set } from './state.js';
+import { S, set, highContrast } from './state.js';
 import { action, onChange } from './actions.js';
 import { aspect, fit } from './monitor.js';
 import { thumb, picture } from './frames.js';
@@ -137,8 +137,9 @@ function drawStrip() {
 
 // ================================================================== keep the page in step
 const contrastAsked = matchMedia('(prefers-contrast: more)');
-export function applyContrast() {
-  const on = set.contrast === 'on' || (set.contrast === 'auto' && contrastAsked.matches);
+function applyContrast() {
+  const on = highContrast();
+  $('btContrast').setAttribute('aria-pressed', on);
   if (on) document.documentElement.dataset.contrast = 'more'; else delete document.documentElement.dataset.contrast;
 }
 

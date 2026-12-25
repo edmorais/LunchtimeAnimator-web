@@ -41,7 +41,10 @@ try {
 <div class="stage">
 <main class="device" id="device" data-layout="port" data-mode="live">
   <h1 class="brand"><span>LUNCHTIME ANIMATOR</span><small>STOP-MOTION STATION</small></h1>
-  <button class="instkey" id="btInstall" hidden><svg viewBox="0 0 10 10" aria-hidden="true"><path d="M5 1v5M2.6 3.800 5 6.200 7.400 3.800M1.500 8.500h7"/></svg>INSTALL</button>
+  <div class="corner">
+    <button class="tiny" id="btInstall" hidden><svg viewBox="0 0 10 10" aria-hidden="true"><path d="M5 1v5M2.6 3.800 5 6.200 7.400 3.800M1.500 8.500h7"/></svg>INSTALL</button>
+    <button class="tiny" id="btContrast" data-act="CONTRAST" title="High contrast on or off"><svg viewBox="0 0 10 10" aria-hidden="true"><circle cx="5" cy="5" r="3.8"/><path class="solid" d="M5 1.2a3.8 3.8 0 0 1 0 7.6z"/></svg>CONTRAST</button>
+  </div>
 
   <header class="display" aria-label="Status">
     <div class="rd-main"><b id="rdMode">LIVE</b><span id="rdTake">TAKE 001</span><span class="anns" aria-hidden="true"><i data-ann="cam">CAM</i><i data-ann="loop">LOOP</i><i data-ann="lapse">LAPSE</i><i data-ann="save">SAVE</i></span></div>
@@ -168,9 +171,6 @@ try {
       <div class="field"><h3 id="l-qual">FRAME QUALITY</h3>
         <div class="seg" role="group" aria-labelledby="l-qual" data-key="quality">
           <button class="key" data-v="high">HIGH</button><button class="key" data-v="lossless">LOSSLESS</button></div></div>
-      <div class="field"><h3 id="l-con">CONTRAST</h3>
-        <div class="seg" role="group" aria-labelledby="l-con" data-key="contrast">
-          <button class="key" data-v="auto">AUTO</button><button class="key" data-v="on">HIGH</button><button class="key" data-v="off">NORMAL</button></div></div>
       <button class="key" data-act="HELP" title="Help (H)">HELP AND SHORTCUTS</button>
     </section>
     </div>

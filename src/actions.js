@@ -1,5 +1,5 @@
 // Every key, button and remote ends here, so they can't behave differently.
-import { S, set, setSetting, cycle } from './state.js';
+import { S, set, setSetting, cycle, highContrast } from './state.js';
 import { add, keepOnly } from './frames.js';
 import { grab } from './camera.js';
 import { flash } from './monitor.js';
@@ -51,6 +51,13 @@ const A = {
   MIRROR: flag('mirror', 'MIRROR'), GUIDES: flag('guides', 'GUIDES'), OSD: flag('osd', 'TEXT'),
   LOOP: flag('loop', 'LOOP'), PING: flag('ping', 'PING-PONG'), AUTOLIVE: flag('autolive', 'AUTO LIVE'),
   NEWTAKE() { S.take.startNew(); S.mode = 'live'; edited(); say(`TAKE ${pad(S.take.number, 3)} IS EMPTY`); },
+  // One key for on and off. Choosing what the system asks for anyway goes back
+  // to following the system.
+  CONTRAST() {
+    const asked = matchMedia('(prefers-contrast: more)').matches, on = !highContrast();
+    setSetting('contrast', on === asked ? 'auto' : on ? 'on' : 'off');
+    say('HIGH CONTRAST ' + (on ? 'ON' : 'OFF'));
+  },
   HELP() { const d = document.getElementById('help'); d.open ? d.close() : d.showModal(); },
   PLAY: later('PLAYBACK'), PLAYLAST: later('PLAYBACK'), LAPSE: later('TIME-LAPSE'), CAMERA: later('THE CAMERA'),
   ADJUST: later('CAMERA ADJUST'), REMOTE: later('THE REMOTE KEY'), EXPORT: later('EXPORT'),

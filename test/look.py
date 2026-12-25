@@ -25,6 +25,10 @@ JS = r"""(min) => {
     const k = e.closest('.key, .tab'); if (k) { const range = document.createRange(); range.selectNodeContents(n); const a = range.getBoundingClientRect(), b = k.getBoundingClientRect(); if (a.left < b.left + 1 || a.right > b.right - 1 || a.top < b.top || a.bottom > b.bottom) cut.push(n.data.trim()); } }
   const need = matchMedia('(pointer: coarse)').matches ? 34 : 24;
   for (const e of document.querySelectorAll('.key, .tab, input, select')) if (seen(e)) { const r = (e.closest('.lcd') || e).getBoundingClientRect(); if (r.height < need || r.width < 40) small.push(`${e.textContent.trim().slice(0, 12) || e.dataset.key} ${Math.round(r.width)}x${Math.round(r.height)}`); }
+  // the tiny keys take taps outside their edge, and must not touch the name
+  const tk = document.getElementById('btContrast'), tr = tk.getBoundingClientRect(), nm = [...document.querySelectorAll('.brand span, .brand small')].filter(seen).pop().getBoundingClientRect();
+  if (nm.right > document.querySelector('.corner').getBoundingClientRect().left - 6) cut.push('the name meets the corner keys');
+  if (document.elementFromPoint(tr.x + tr.width / 2, tr.bottom + 5) !== tk || document.elementFromPoint(tr.x + 4, tr.top - 3) !== tk) small.push('CONTRAST tap area');
   const d = document.documentElement, pn = document.getElementById('panels'), m = document.getElementById('screen').getBoundingClientRect();
   return { low: [...new Set(low)], small: [...new Set(small)], tiny: [...new Set(tiny)], cut: [...new Set(cut)], sideways: d.scrollWidth > d.clientWidth || pn.scrollWidth > pn.clientWidth, page: d.scrollHeight - innerHeight, panel: pn.scrollHeight - pn.clientHeight,
     layout: document.getElementById('device').dataset.layout, picture: `${Math.round(m.width)}x${Math.round(m.height)}` }; }"""
