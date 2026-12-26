@@ -1,5 +1,5 @@
 """Export: ZIP, folder and MP4, opened again with other programs' code.   python test/export.py [chromium|firefox|webkit]"""
-import hashlib, io, struct, sys, zipfile
+import base64, hashlib, io, struct, sys, zipfile
 from PIL import Image
 from playwright.sync_api import sync_playwright
 from common import SLOW, serve, check, done, open_page, until, ROOT
@@ -17,6 +17,11 @@ IDB = """async () => { const db = await new Promise((ok) => { const r = indexedD
   const [k, v] = await Promise.all([all(st.getAllKeys()), all(st.getAll())]); for (let i = 0; i < k.length; i++) o[k[i]] = [...new Uint8Array(await crypto.subtle.digest('SHA-256', v[i].bytes))].map((b) => b.toString(16).padStart(2, '0')).join(''); db.close(); return __lunchtime.S.take.order.map((id) => o[id]); }"""
 near = lambda a, b, by: all(abs(x - y) <= by for x, y in zip(a, b))
 mean = lambda im: im.convert('RGB').resize((1, 1), Image.BOX).getpixel((0, 0))
+
+# the mean colour of every frame, as a page sees it when it plays the film
+PLAY = """async ([bytes, n, fps]) => { const v = document.createElement('video'); v.muted = true; v.src = URL.createObjectURL(new Blob([Uint8Array.from(atob(bytes), (c) => c.charCodeAt(0))], { type: 'video/mp4' })); const ev = (e) => new Promise((ok, no) => { v.addEventListener(e, ok, { once: true }); v.addEventListener('error', () => no(new Error(v.error.message)), { once: true }); setTimeout(() => no(new Error('no ' + e)), 15000); });
+  await ev('loadeddata'); const c = document.createElement('canvas'), x = c.getContext('2d', { willReadFrequently: true }), o = []; c.width = 64; c.height = 36;
+  for (let i = 0; i < n; i++) { const e = ev('seeked'); v.currentTime = (i + .5) / fps; await e; x.drawImage(v, 0, 0, 64, 36); const d = x.getImageData(0, 0, 64, 36).data, m = [0, 0, 0]; for (let k = 0; k < d.length; k += 4) for (let j = 0; j < 3; j++) m[j] += d[k + j]; o.push(m.map((q) => q / (d.length / 4))); } return o; }"""
 
 def boxes(b, at=0, end=None):
     end = len(b) if end is None else end; o = []
@@ -36,15 +41,20 @@ def mp4(b):
             elif k == 'stsd': r['codec'] = b[s + 12:s + 16].decode(); r['size'] = struct.unpack('>HH', b[s + 40:s + 44])
     m = next(x for x in top if x[0] == 'moov'); walk(m[1], m[2]); return r
 
+def h264(p):
+    """the first Chromium here that has H.264: Playwright's, or an installed Chrome or Edge"""
+    for ch in (None, 'chrome', 'msedge'):
+        try: c = p.chromium.launch(slow_mo=SLOW, channel=ch)
+        except Exception: continue
+        pg = open_page(c, url, 'desk-1440x900'); until(pg, T + 'S.mp4 !== null', 20000); ok = pg.evaluate(T + 'S.mp4'); pg.context.close()
+        if ok: print('--', ch or 'bundled', c.version); return c
+        c.close()
+
 with sync_playwright() as p:
     b = getattr(p, engine).launch(slow_mo=SLOW)
     if engine == 'chromium':     # the test needs a Chromium that can encode H.264: this one, or an installed Chrome or Edge
-        for ch in (None, 'chrome', 'msedge'):
-            try: c = p.chromium.launch(slow_mo=SLOW, channel=ch) if ch else b
-            except Exception: continue
-            pg = open_page(c, url, 'desk-1440x900'); until(pg, T + 'S.mp4 !== null', 20000); ok = pg.evaluate(T + 'S.mp4'); pg.context.close()
-            if ok: b = c; print('--', ch or 'bundled', b.version); break
-        else: check(False, 'a Chromium here can encode H.264')
+        b.close(); b = h264(p)
+        if not b: check(False, 'a Chromium here can encode H.264'); done()
     # the folder the "picker" gives is one of the browser's own, private to the page
     pg = open_page(b, url, 'desk-1440x900', init="window.showDirectoryPicker = async () => { if (window.__no) throw new DOMException('no', 'AbortError'); return (await navigator.storage.getDirectory()).getDirectoryHandle('films', { create: true }); };")
     S = lambda k: pg.evaluate(T + 'S.' + k)
@@ -90,10 +100,16 @@ with sync_playwright() as p:
             check(name == 'take_001.mp4' and m['codec'] in ('avc1', 'avc3') and m['size'] == (640, 360) and m['frames'] == n and abs(m['length'] - n / 12) < .01, 'the MP4 is H.264, with every frame and the right length', (name, m)); check(m['order'].index('moov') < m['order'].index('mdat'), 'its index comes first', m['order'])
         check('The target was 12 Mbps and it took' in said, 'and the real bitrate is shown', said)
         (out / ('%s.mp4' % engine)).write_bytes(data)
-        seen = pg.evaluate("""async ([bytes, n, fps]) => { const v = document.createElement('video'); v.muted = true; v.src = URL.createObjectURL(new Blob([Uint8Array.from(atob(bytes), (c) => c.charCodeAt(0))], { type: 'video/mp4' })); const ev = (e) => new Promise((ok, no) => { v.addEventListener(e, ok, { once: true }); v.addEventListener('error', () => no(new Error(v.error.message)), { once: true }); setTimeout(() => no(new Error('no ' + e)), 15000); });
-          await ev('loadeddata'); const c = document.createElement('canvas'), x = c.getContext('2d', { willReadFrequently: true }), o = []; c.width = 64; c.height = 36;
-          for (let i = 0; i < n; i++) { const e = ev('seeked'); v.currentTime = (i + .5) / fps; await e; x.drawImage(v, 0, 0, 64, 36); const d = x.getImageData(0, 0, 64, 36).data, m = [0, 0, 0]; for (let k = 0; k < d.length; k += 4) for (let j = 0; j < 3; j++) m[j] += d[k + j]; o.push(m.map((q) => q / (d.length / 4))); } return o; }""", [__import__('base64').b64encode(data).decode(), n, 12])
-        check(all(near(a, c, 12) for a, c in zip(seen, want)), 'played back, each frame is where it belongs', [tuple(round(q) for q in a) for a in seen])
+        near_all = lambda seen: all(near(a, c, 12) for a, c in zip(seen, want)) and len(seen) == n
+        play = lambda page: [tuple(round(q) for q in a) for a in page.evaluate(PLAY, [base64.b64encode(data).decode(), n, 12])]
+        # WebKit on Linux can write a film, but gives black when a page reads its video back, so there only Chromium judges it
+        if engine == 'webkit':
+            try: print('--    WebKit itself reads', play(pg))
+            except Exception as e: print('--    WebKit itself cannot play it:', str(e)[:200])
+        else: seen = play(pg); check(near_all(seen), 'played back, each frame is where it belongs', seen)
+        if engine != 'chromium':
+            c = h264(p); check(c, 'a Chromium here can play H.264')
+            if c: other = open_page(c, url, 'desk-1440x900'); seen = play(other); check(near_all(seen), 'and in Chromium too', seen); c.close()
     else: check(not pg.is_visible('#btMp4') and pg.evaluate(T + 'set.fmt') != 'mp4' and 'can’t make MP4' in text('exInfo'), 'no MP4 where the browser cannot encode it, and it says why', text('exInfo'))
     if engine == 'chromium': check(S('mp4'), 'Chromium offers MP4')
 
