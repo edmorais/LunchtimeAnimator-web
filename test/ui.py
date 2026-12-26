@@ -59,14 +59,16 @@ with sync_playwright() as p:
     a, z = pg.evaluate(px, False), pg.evaluate(px, True)
     check(a[0] > 150 and a[1] > 150 and z[2] > 150 and z[0] < 60, 'MIRROR saves the frame as it is seen', (a, z))
 
-    look = lambda: pg.evaluate("document.documentElement.dataset.contrast")
-    act('CONTRAST'); check(look() == 'more' and setting('contrast') == 'on', 'the CONTRAST key switches the look')
-    act('CONTRAST'); check(look() is None and setting('contrast') == 'auto', 'and back, following the system again'); act('CONTRAST')
-    pg.wait_for_function(T + "S.save === ''"); pg.reload(); pg.wait_for_function(READY); check(pg.evaluate("document.documentElement.dataset.contrast") == 'more' and setting('onion') == 'diff', 'settings survive a reload')
-    pg.evaluate("localStorage.setItem('lunchtime-animator:settings', '{\"fps\":999,\"mix\":\"x\",\"nope\":1,\"contrast\":\"auto\"}')")
+    look = lambda: pg.evaluate("(({ shade, contrast }) => (shade || 'dark') + (contrast === 'more' ? 'hc' : ''))(document.documentElement.dataset)"); bar = lambda: pg.evaluate("[document.querySelector('meta[name=theme-color]').content, getComputedStyle(document.documentElement).colorScheme]")
+    seen = [look()]
+    for _ in range(4): act('THEME'); seen.append(look())
+    check(seen == ['dark', 'light', 'darkhc', 'lighthc', 'dark'] and setting('theme') == 'auto', 'the UI key goes through all four looks, and round again', (seen, setting('theme'))); act('THEME'); check(bar() == ['#e9ecf1', 'light'] and 'LIGHT' in pg.evaluate(T + 'S.msg'), "the system's bar and lists follow, and the display says which", (bar(), pg.evaluate(T + 'S.msg'))); act('THEME'); act('THEME')
+    pg.wait_for_function(T + "S.save === ''"); pg.reload(); pg.wait_for_function(READY); check(look() == 'lighthc' and setting('onion') == 'diff', 'settings survive a reload')
+    pg.evaluate("localStorage.setItem('lunchtime-animator:settings', '{\"fps\":999,\"mix\":\"x\",\"nope\":1,\"theme\":\"pink\",\"contrast\":\"on\"}')")
     pg.wait_for_function(T + "S.save === ''"); pg.reload(); pg.wait_for_function(READY); check(setting('fps') == 12 and setting('mix') == 45, 'damaged settings fall back to the defaults')
-    pg.emulate_media(contrast='more'); until(pg, "document.documentElement.dataset.contrast === 'more'"); check(pg.evaluate("document.documentElement.dataset.contrast") == 'more', 'AUTO follows the system')
-    act('CONTRAST'); check(look() is None and setting('contrast') == 'off', 'the key overrides the system'); pg.emulate_media(contrast='no-preference')
+    pg.emulate_media(contrast='more', color_scheme='dark'); until(pg, "document.documentElement.dataset.contrast === 'more'"); check(look() == 'darkhc', 'until a look is chosen, high contrast follows the system', look()); pg.emulate_media(contrast='more', color_scheme='light'); until(pg, "document.documentElement.dataset.shade === 'light'"); check(look() == 'lighthc', 'and then light or dark too', look())
+    act('THEME'); check(look() == 'dark' and setting('theme') == 'dark', 'the key overrides the system', (look(), setting('theme'))); pg.emulate_media(contrast='no-preference', color_scheme='light'); act('THEME'); act('THEME'); act('THEME'); act('THEME'); check(look() == 'dark' and setting('theme') == 'auto', 'dark is where it starts, also in a light system', (look(), setting('theme')))
+    pg.evaluate("localStorage.setItem('lunchtime-animator:settings', '{\"contrast\":\"on\"}')"); pg.wait_for_function(T + "S.save === ''"); pg.reload(wait_until='commit'); pg.wait_for_function(READY); check(look() == 'darkhc' and setting('theme') == 'darkhc', 'high contrast chosen in an earlier version is kept', (look(), setting('theme'))); act('THEME'); act('THEME')
     # the crop saves the middle of the picture: at 1:1 the left edge falls on the test card's second bar
     pg.evaluate(T + "action('NEWTAKE')"); pg.click('#askYes'); pg.click('[data-key="crop"] [data-v="1:1"]'); act('CAPTURE')
     c = pg.evaluate("() => { const c = document.querySelector('.fr.on canvas'); return [c.width, c.height, ...c.getContext('2d').getImageData(3, 10, 1, 1).data]; }")

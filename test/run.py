@@ -2,7 +2,7 @@
 import concurrent.futures as cf, pathlib, subprocess, sys, time
 T = pathlib.Path(__file__).resolve().parent
 JOBS = [['node', '--test', *map(str, sorted(T.glob('*.test.js')))]] + [[sys.executable, str(T / f), e] for f in ('shoot.py', 'ui.py', 'play.py', 'gear.py', 'export.py', 'pwa.py') for e in ('chromium', 'firefox', 'webkit')] \
-     + [[sys.executable, str(T / 'white.py')]] + [[sys.executable, str(T / 'look.py'), *v] for v in (['desk', 'laptop'], ['tablet', 'phone-390'], ['phone-land'], ['phone-bar', 'small'])]
+     + [[sys.executable, str(T / 'white.py')], [sys.executable, str(T / 'expose.py'), 'hand'], [sys.executable, str(T / 'expose.py'), 'other']] + [[sys.executable, str(T / 'look.py'), *v, *k] for k in (['dark', 'light'], ['darkhc', 'lighthc']) for v in (['desk', 'laptop'], ['tablet', 'phone-390'], ['phone-land'], ['phone-bar', 'small'])]
 def run(cmd):
     t = time.time(); r = subprocess.run(cmd, capture_output=True, text=True, encoding='utf-8', timeout=180)
     return ' '.join(pathlib.Path(c).name for c in cmd), r, time.time() - t

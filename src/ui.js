@@ -1,6 +1,6 @@
 // The controls: connects the page to the actions, keeps it in step with the
 // state, and chooses the layout.
-import { S, set, highContrast } from './state.js';
+import { S, set, THEMES, theme } from './state.js';
 import { action, onChange } from './actions.js';
 import { aspect, fit } from './monitor.js';
 import { thumb, size } from './frames.js';
@@ -238,11 +238,13 @@ function bindDrag() {
 }
 
 // ================================================================== keep the page in step
-const contrastAsked = matchMedia('(prefers-contrast: more)');
-function applyContrast() {
-  const on = highContrast();
-  $('btContrast').setAttribute('aria-pressed', on);
-  if (on) document.documentElement.dataset.contrast = 'more'; else delete document.documentElement.dataset.contrast;
+const BAR = { dark: '#171a20', light: '#e9ecf1', darkhc: '#000000', lighthc: '#ffffff' };      // the system's own bar above the app
+function applyTheme() {
+  const t = theme(), d = document.documentElement.dataset;
+  if (t.endsWith('hc')) d.contrast = 'more'; else delete d.contrast;
+  if (t.startsWith('light')) d.shade = 'light'; else delete d.shade;
+  document.querySelector('meta[name="theme-color"]').content = BAR[t];
+  $('btTheme').setAttribute('aria-label', `UI look: ${THEMES[t].toLowerCase()}. Change`);
 }
 
 // The list of cameras. Until the browser tells their names, one line stands for all.
@@ -315,7 +317,7 @@ let msgT = 0, shape = 0;
 export function sync() {
   const t = S.take;
   device.dataset.mode = S.mode;
-  applyContrast();
+  applyTheme();
   for (const g of all('.seg')) for (const b of g.children) {
     const on = b.dataset.v === String(set[g.dataset.key]);
     b.classList.toggle('latched', on); b.setAttribute('aria-pressed', on);
@@ -417,7 +419,7 @@ export function startUI() {
   onChange(sync, drawHead);
   strip.addEventListener('scroll', drawStrip, { passive: true });
   strip.addEventListener('wheel', (e) => { if (!e.deltaX) { e.preventDefault(); strip.scrollLeft += e.deltaY; } }, { passive: false });
-  contrastAsked.addEventListener('change', sync);
+  for (const q of ['contrast: more', 'color-scheme: light']) matchMedia(`(prefers-${q})`).addEventListener('change', sync);
   addEventListener('resize', layout);
   document.fonts?.ready.then(layout);
   sync();

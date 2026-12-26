@@ -62,6 +62,17 @@ export function drawLive(x, alpha = 1, mirror = false) {
   x.restore();
 }
 
+// How bright the live picture is, from 0 to 1, as light and not as the screen's values.
+const probe = document.createElement('canvas').getContext('2d', { willReadFrequently: true });
+probe.canvas.width = 32; probe.canvas.height = 18;
+export function brightness() {
+  drawLive(probe);
+  const d = probe.getImageData(0, 0, 32, 18).data;
+  let sum = 0;
+  for (let i = 0; i < d.length; i += 4) sum += ((.2126 * d[i] + .7152 * d[i + 1] + .0722 * d[i + 2]) / 255) ** 2.2;
+  return sum / (d.length / 4);
+}
+
 // ------------------------------------------------------------------ the camera
 const SIZES = { 480: [640, 480], 720: [1280, 720], 1080: [1920, 1080], max: [9999, 9999] };   // asked for, not demanded
 const WHY = {

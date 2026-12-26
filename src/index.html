@@ -6,7 +6,7 @@
 <title>Lunchtime Animator</title>
 <meta name="description" content="A stop-motion studio in your browser: onion skin, instant playback, frame editing, and export to image sequences or MP4.">
 <meta name="theme-color" content="#171a20">
-<meta name="color-scheme" content="dark">
+<meta name="color-scheme" content="dark light">
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" href="icons/icon.svg" type="image/svg+xml">
 <link rel="icon" href="icons/favicon-32.png" sizes="32x32" type="image/png">
@@ -17,10 +17,13 @@
 <link rel="preload" href="fonts/saira-semi-condensed-latin-600-normal.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="stylesheet" href="app.css">
 <script>
-// before the first paint, so a high-contrast user never sees the other look
+// before the first paint, so nobody sees another look first; the same as theme() in state.js
 try {
-  var c = (JSON.parse(localStorage.getItem('lunchtime-animator:settings')) || {}).contrast || 'auto';
-  if (c === 'on' || (c === 'auto' && matchMedia('(prefers-contrast: more)').matches)) document.documentElement.dataset.contrast = 'more';
+  var s = JSON.parse(localStorage.getItem('lunchtime-animator:settings')) || {}, t = s.theme || { on: 'darkhc', off: 'dark' }[s.contrast] || 'auto', d = document.documentElement.dataset;
+  var asks = function (q) { return matchMedia('(prefers-' + q + ')').matches; };
+  if (t === 'auto') t = !asks('contrast: more') ? 'dark' : asks('color-scheme: light') ? 'lighthc' : 'darkhc';
+  if (/hc$/.test(t)) d.contrast = 'more';
+  if (/^light/.test(t)) d.shade = 'light';
 } catch (e) {}
 </script>
 <script type="module" src="main.js"></script>
@@ -50,7 +53,7 @@ try {
   <div class="corner">
     <button class="tiny" id="btUpdate" data-act="UPDATE" title="Change to the new version. The take stays." hidden>UPDATE<span class="cap"><svg viewBox="0 0 10 10" aria-hidden="true"><path d="M8.500 5A3.500 3.500 0 1 1 7.300 2.400M7.600.8v1.900H5.700"/></svg></span></button>
     <button class="tiny" id="btInstall" data-act="INSTALL" title="Install as an app" hidden>INSTALL<span class="cap"><svg viewBox="0 0 10 10" aria-hidden="true"><path d="M5 1v5M2.6 3.800 5 6.200 7.400 3.800M1.500 8.500h7"/></svg></span></button>
-    <button class="tiny" id="btContrast" data-act="CONTRAST" aria-label="UI high contrast" title="High contrast on or off">UI<span class="cap"><svg viewBox="0 0 10 10" aria-hidden="true"><circle cx="5" cy="5" r="3.8"/><path class="solid" d="M5 1.2a3.8 3.8 0 0 1 0 7.6z"/></svg></span></button>
+    <button class="tiny" id="btTheme" data-act="THEME" aria-label="UI look" title="Change the look: dark, light, and both in high contrast">UI<span class="cap"><svg viewBox="0 0 10 10" aria-hidden="true"><circle cx="5" cy="5" r="3.8"/><path class="solid" d="M5 1.2a3.8 3.8 0 0 1 0 7.6z"/></svg></span></button>
     <button class="tiny" id="btHelp" data-act="HELP" aria-label="Help" title="About, and help"><span class="lb">HELP</span><span class="cap">?</span></button>
   </div>
 

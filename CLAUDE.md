@@ -10,7 +10,7 @@ user guide, and `ROADMAP.md` says what comes next.
     .venv/Scripts/python -m pip install -r requirements.txt    # once
     .venv/Scripts/python -m playwright install                 # once
     .venv/Scripts/python build.py                              # src/ → dist/; the tests use dist/
-    .venv/Scripts/python test/run.py                           # every test, about a minute
+    .venv/Scripts/python test/run.py                           # every test, about two minutes
     .venv/Scripts/python test/ui.py webkit                     # one test in one browser
     .venv/Scripts/python test/look.py phone                    # pictures in shots/, to look at
 
@@ -37,7 +37,7 @@ GitHub's slower machine.
 - `vendor/` is other people's code, unchanged.
 - Don't run `pwa-src/render.py` unless the icon or the look changed. New images give
   every user an update to fetch.
-- A change to what the user sees needs a look at the pictures in `shots/`, in both
+- A change to what the user sees needs a look at the pictures in `shots/`, in all four
   looks and on a phone size, not only passing tests.
 - When a feature changes, update `README.md` and `DEVELOPERS.md`. The version number
   is in `package.json` and `README.md`.

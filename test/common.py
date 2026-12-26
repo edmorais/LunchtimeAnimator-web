@@ -58,6 +58,19 @@ WB_ANDROID = """(() => { window.__android ||= { has: [2850, 2950, 4250, 4600, 50
     if (d.mode === 'continuous') { d.locked = false; d.awb = 0; } else d.locked = true;
     if (d.temp && __android.has.length) d.awb = __android.has.reduce((x, y) => (Math.abs(y - d.temp) < Math.abs(x - d.temp) ? y : x)); if (!d.locked) d.shows = d.awb; };
   window.__shows = () => { const d = of(document.getElementById('cam').srcObject.getVideoTracks()[0]); return d.locked && !d.shows ? 'locked' : d.shows || 'auto'; }; })()"""
+# A camera that is as bright as its exposure makes it, like Chrome on Android's: a picture drawn with the light, time and
+# ISO there are. Without AUTO it has no ISO until it is told one; the time it tells is old. __light: how bright the set is;
+# __iso, __time: what the camera uses. `manual: false` in __dark: it goes black without AUTO, whatever it is told.
+EX_ANDROID = """(() => { window.__light ||= 1; window.__dark ||= { manual: true, iso: true, time: true }; window.__log = [];
+  const P = MediaStreamTrack.prototype, { getCapabilities: gc, getSettings: gs, applyConstraints: ac } = P, st = new WeakMap(), of = (t) => { if (!st.has(t)) st.set(t, { mode: 'continuous', time: 0, iso: 0, born: performance.now() }); return st.get(t); };
+  let cam = null; const AUTO = { time: 333, iso: 640 }, used = () => { const d = of(cam); return d.mode === 'continuous' ? AUTO : __dark.manual ? { time: d.time || 80000, iso: d.iso } : { time: 0, iso: 0 }; };
+  const c = document.createElement('canvas'), x = c.getContext('2d'); c.width = 640; c.height = 360;
+  setInterval(() => { if (!cam) return; const u = used(); __time = u.time; __iso = u.iso; const l = Math.min(1, .2 * __light * (u.time * u.iso) / (AUTO.time * AUTO.iso)), g = Math.round(255 * l ** (1 / 2.2)); x.fillStyle = `rgb(${g},${g},${g})`; x.fillRect(0, 0, 640, 360); }, 30);
+  navigator.mediaDevices.getUserMedia = async () => { const s = c.captureStream(30); cam = s.getVideoTracks()[0]; Object.defineProperty(cam, 'label', { value: 'camera2 2, facing back' }); of(cam); return s; };
+  P.getCapabilities = function () { return { ...gc.call(this), exposureMode: ['continuous', 'manual'], exposureTime: __dark.time ? { min: .13, max: 300000, step: .1 } : undefined, iso: __dark.iso ? { min: 50, max: 6400, step: 1 } : undefined }; };
+  P.getSettings = function () { const d = of(this); return { ...gs.call(this), exposureMode: d.mode, exposureTime: d.time, iso: d.iso }; };
+  P.applyConstraints = async function (q) { const d = of(this), a = Object.assign({}, ...(q?.advanced || [])); __log.push([Math.round(performance.now() - d.born), a]); await new Promise((r) => setTimeout(r, 40)); if (q?.width && q?.advanced) throw new DOMException('Mixing is not supported', 'OverconstrainedError'); await ac.call(this, q?.advanced ? q : {});
+    d.time ||= AUTO.time; if (a.exposureMode) d.mode = a.exposureMode; if (a.exposureTime) d.time = a.exposureTime; if (a.iso) d.iso = a.iso; }; })()"""
 WB_SAFARI = """(() => { const P = MediaStreamTrack.prototype, gc = P.getCapabilities, gs = P.getSettings; P.getCapabilities = function () { return { whiteBalanceMode: ['manual', 'continuous'] }; };
   P.getSettings = function () { const { width, height, deviceId, whiteBalanceMode } = gs.call(this); return { width, height, deviceId, whiteBalanceMode }; }; })()"""
 # Chrome's offer to install the app; what became of it is in __offer

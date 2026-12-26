@@ -1,26 +1,27 @@
-"""Checks every size in both looks, and saves shots/ to look at.   python test/look.py [name part]"""
+"""Checks every size in every look, and saves shots/ to look at.   python test/look.py [part of a size] [dark] [light] [darkhc] [lighthc]"""
 import sys
 from playwright.sync_api import sync_playwright
 from common import serve, check, done, open_page, VIEWS, ROOT, FAKE_CAMERA, PHONE_CAMERA, OFFER
-only = sys.argv[1:]
+LOOKS = {'dark': 4.5, 'light': 4.5, 'darkhc': 7, 'lighthc': 7}
+looks = [a for a in sys.argv[1:] if a in LOOKS] or list(LOOKS); only = [a for a in sys.argv[1:] if a not in LOOKS]
 out = ROOT / 'shots'; out.mkdir(exist_ok=True)
 FILL = """() => { const L = window.__lunchtime, n = performance.now(); for (let i = 0; i < 14; i++) { L.setSetting('exp', i % 5 == 2 ? 2 : 1); L.action('CAPTURE'); }
   L.setSetting('exp', 1); L.S.msgUntil = 0; L.action('LIVE'); }"""
-# text contrast against the nearest solid background; gradients count as their lightest stop
+# text contrast against the nearest solid background; of a gradient, the stop nearest to the text's colour
 JS = r"""(min) => {
   const P = (s) => { const c = document.createElement('canvas').getContext('2d', {willReadFrequently: true}); c.fillStyle = '#000'; c.fillStyle = s; c.fillRect(0,0,1,1); return [...c.getImageData(0,0,1,1).data]; };
   const lum = (c) => { const f = c.slice(0,3).map(v => (v /= 255) <= .04045 ? v / 12.92 : ((v + .055) / 1.055) ** 2.4); return .2126*f[0] + .7152*f[1] + .0722*f[2]; };
   const ratio = (a, b) => { const [x, y] = [lum(a), lum(b)].sort((p, q) => q - p); return (x + .05) / (y + .05); };
   const over = (t, b) => t.slice(0,3).map((v, i) => v * t[3] / 255 + b[i] * (1 - t[3] / 255));
-  function back(el) { const layers = []; for (let e = el; e; e = e.parentElement) { const s = getComputedStyle(e);
-      const g = s.backgroundImage.match(/rgba?\([^)]+\)|color\([^)]+\)/g); if (g && s.backgroundImage.includes('gradient')) { const c = g.map(P).filter(c => c[3] > 250).sort((a, b) => lum(b) - lum(a))[0]; if (c) { layers.push(c); break; } }
+  function back(el, ink) { const layers = []; for (let e = el; e; e = e.parentElement) { const s = getComputedStyle(e);
+      const g = s.backgroundImage.match(/rgba?\([^)]+\)|color\([^)]+\)/g); if (g && s.backgroundImage.includes('gradient')) { const c = g.map(P).filter(c => c[3] > 250).sort((a, b) => ratio(ink, a) - ratio(ink, b))[0]; if (c) { layers.push(c); break; } }
       const c = P(s.backgroundColor); if (c[3]) layers.push(c); if (c[3] === 255) break; }
     return layers.reverse().reduce((b, l) => over(l, b), [0,0,0]); }
   const low = [], small = [], tiny = [], cut = [];
   const seen = (e) => e.checkVisibility({ opacityProperty: true, visibilityProperty: true }) && e.getBoundingClientRect().width > 1;
   const w = document.createTreeWalker(document.getElementById('device'), NodeFilter.SHOW_TEXT);
   for (let n; n = w.nextNode();) { const e = n.parentElement; if (!n.data.trim() || !seen(e) || e.closest('option, [data-ann]:not(.on)')) continue;
-    const s = getComputedStyle(e), r = ratio(P(s.color), back(e)), px = parseFloat(s.fontSize);
+    const s = getComputedStyle(e), r = ratio(P(s.color), back(e, P(s.color))), px = parseFloat(s.fontSize);
     if (r < min) low.push(`${n.data.trim()} ${r.toFixed(1)}`); if (px < 9.5) tiny.push(`${n.data.trim()} ${px}px`);
     const k = e.closest('.key, .tab'); if (k) { const range = document.createRange(); range.selectNodeContents(n); const a = range.getBoundingClientRect(), b = k.getBoundingClientRect(); if (a.left < b.left + 1 || a.right > b.right - 1 || a.top < b.top || a.bottom > b.bottom) cut.push(n.data.trim()); } }
   const need = matchMedia('(pointer: coarse)').matches ? 34 : 24;
@@ -40,8 +41,9 @@ with sync_playwright() as p:
     for view in VIEWS:
         if only and not any(o in view for o in only): continue
         pg = open_page(b, url, view, permissions=['camera'], init=PHONE_CAMERA); pg.evaluate(FILL); pg.evaluate(OFFER)     # with INSTALL in the corner, there is the least room
-        for look, least in (('normal', 4.5), ('contrast', 7)):
-            pg.evaluate("(v) => window.__lunchtime.action('SET', { k: 'contrast', v })", 'on' if look == 'contrast' else 'off')
+        for look in looks:
+            least = LOOKS[look]
+            pg.evaluate("(v) => window.__lunchtime.action('SET', { k: 'theme', v })", look)
             kind = pg.evaluate("document.getElementById('device').dataset.layout")
             bad = {k: [] for k in ('low', 'small', 'tiny', 'cut')}; side = False; info = {}
             tabs = (['shoot'] if kind == 'desk' else ['capture'] * (kind == 'side') + ['shoot', 'play', 'edit', 'camera', 'export']) + ['adjust']

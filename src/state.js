@@ -19,7 +19,7 @@ const SPEC = {
   crop: ['full', ['full', '16:9', '4:3', '1:1', '9:16']],
   size: ['720', ['480', '720', '1080', 'max']], mirror: [false], guides: [false], osd: [true],
   fmt: ['mp4', ['png', 'jpg', 'mp4']], dest: ['zip', ['zip', 'folder']], rate: ['med', ['low', 'med', 'high', 'custom']], mbps: [8, 1, 50],
-  quality: ['high', ['high', 'lossless']], contrast: ['auto', ['auto', 'on', 'off']],
+  quality: ['high', ['high', 'lossless']], theme: ['auto', ['auto', 'dark', 'light', 'darkhc', 'lighthc']],
 };
 function valid(k, v) {
   const [d, a, b] = SPEC[k];
@@ -30,6 +30,7 @@ function valid(k, v) {
 export const set = Object.fromEntries(Object.entries(SPEC).map(([k, s]) => [k, s[0]]));
 try {
   const saved = JSON.parse(localStorage.getItem(KEY)) || {};
+  if (!('theme' in saved)) saved.theme = { on: 'darkhc', off: 'dark' }[saved.contrast];      // as it was called before
   for (const k in saved) if (k in SPEC && valid(k, saved[k])) set[k] = saved[k];
 } catch { /* a private window, or damaged storage: use the defaults */ }
 
@@ -43,7 +44,13 @@ export function setSetting(k, v) {
   try { localStorage.setItem(KEY, JSON.stringify(set)); } catch { /* not kept, still works */ }
   return true;
 }
-export const highContrast = () => set.contrast === 'on' || (set.contrast === 'auto' && matchMedia('(prefers-contrast: more)').matches);
+// The looks, in the order of the UI key. Until one is chosen it is DARK, or high
+// contrast if the system asks for that, then light if it asks for that too.
+// index.html does the same before the first paint.
+export const THEMES = { dark: 'DARK', light: 'LIGHT', darkhc: 'DARK, HIGH CONTRAST', lighthc: 'LIGHT, HIGH CONTRAST' };
+const asks = (q) => matchMedia(`(prefers-${q})`).matches;
+export const themeAsked = () => (!asks('contrast: more') ? 'dark' : asks('color-scheme: light') ? 'lighthc' : 'darkhc');
+export const theme = () => (set.theme === 'auto' ? themeAsked() : set.theme);
 export function cycle(k) { const o = SPEC[k][1]; return o[(o.indexOf(set[k]) + 1) % o.length]; }
 
 export const S = {

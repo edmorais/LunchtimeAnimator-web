@@ -69,12 +69,27 @@ sets the nearest of seven presets. `adjust.js` knows it by that range. Three thi
 differ there: the temperature is asked for without the "manual" mode, which is a lock;
 AUTO needs a new start of the camera, because the last preset stays; and on AUTO the
 temperature isn't told. Safari can hold white balance but not set it, so it gets one key.
+A camera that has just started is still finding its colours, so a lock that was kept is
+sent 2.5 seconds later.
+
+**Exposure on phones.** Without automatic exposure, Chrome on Android sets no ISO unless
+it is told one, and the picture is black. It doesn't say which ISO the camera was using.
+So `meter()` measures the picture before AUTO goes off, tries an ISO, and corrects it
+until the picture is as bright as before. It changes only what the user didn't set. A
+camera that stays black goes back to AUTO, and the display says so. The exposure time
+ends at half a second there: with more, the live picture stands still.
 
 **Layouts.** `layout()` in `ui.js` picks one of four and sets `data-layout`: `port`,
 `land`, `desk`, and `side` for a phone held sideways.
 
 **Colour means something.** The accent is the mode's: red LIVE, amber REVIEW, green
-PLAY. The mode is always written as well. High contrast is at the end of `app.css`.
+PLAY. The mode is always written as well.
+
+**Four looks.** `data-shade="light"` and `data-contrast="more"` on `<html>` make them.
+Light is a list of colours near the top of `app.css`; high contrast is at the end. A
+colour written into a rule is wrong in one of the looks, unless it is over the picture.
+`theme()` in `state.js` chooses, and the script in `index.html` does the same before the
+first paint.
 
 ## Export
 
@@ -122,7 +137,7 @@ That is why the icons and pictures are committed and not drawn again on GitHub.
     .venv/Scripts/python -m pip install -r requirements.txt         # once
     .venv/Scripts/python -m playwright install                      # once
     .venv/Scripts/python build.py
-    .venv/Scripts/python test/run.py                                # everything, about a minute
+    .venv/Scripts/python test/run.py                                # everything, about two minutes
     .venv/Scripts/python -m http.server 8123 -d dist                # try it on localhost
 
 On macOS and Linux it is `.venv/bin/python`. The camera works on `localhost` and
@@ -136,9 +151,10 @@ over HTTPS, and nowhere else.
 | `play.py` | Playback, long takes, dragging frames |
 | `gear.py` | Self-timer, time-lapse, remotes, gamepads, camera adjustments |
 | `white.py` | White balance the way Chrome on Android and Safari do it |
+| `expose.py` | Exposure by hand the way Chrome on Android does it |
 | `export.py` | ZIP, folder and MP4, opened again with other programs' code |
 | `pwa.py` | Installing, no network, new versions |
-| `look.py` | Every size in both looks: contrast, key sizes, nothing cut off. Saves pictures in `shots/` |
+| `look.py` | Every size in all four looks: contrast, key sizes, nothing cut off. Saves pictures in `shots/` |
 
 The browser tests take `chromium`, `firefox` or `webkit`. After a change to the look,
 open the pictures in `shots/`: the checks don't see everything.

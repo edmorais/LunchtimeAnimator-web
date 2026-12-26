@@ -1,5 +1,5 @@
 // Every key, button and remote ends here, so they can't behave differently.
-import { S, set, setSetting, cycle, highContrast } from './state.js';
+import { S, set, setSetting, cycle, THEMES, theme, themeAsked } from './state.js';
 import { add, save, ahead, ready, holds, unfinished } from './frames.js';
 import { Player } from './player.js';
 import { Countdown, Lapse } from './shutter.js';
@@ -177,12 +177,12 @@ const A = {
     l.focus();
     try { l.showPicker(); } catch { /* the list has the focus; that will do */ }
   },
-  // One key for on and off. Choosing what the system asks for anyway goes back
-  // to following the system.
-  CONTRAST() {
-    const asked = matchMedia('(prefers-contrast: more)').matches, on = !highContrast();
-    setSetting('contrast', on === asked ? 'auto' : on ? 'on' : 'off');
-    say('HIGH CONTRAST ' + (on ? 'ON' : 'OFF'));
+  // The next look. Choosing what the system asks for anyway goes back to
+  // following the system.
+  THEME() {
+    const all = Object.keys(THEMES), to = all[(all.indexOf(theme()) + 1) % all.length];
+    setSetting('theme', to === themeAsked() ? 'auto' : to);
+    say('UI: ' + THEMES[to]);
   },
   HELP(page = 'about') { help(page); },
   PLAY() { S.mode === 'play' ? stop() : play(0, S.take.size - 1); },

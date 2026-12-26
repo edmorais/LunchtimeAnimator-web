@@ -10,7 +10,7 @@ import { startUI, layout, drawStrip } from './ui.js';
 import { onInstall, takeUpdate, startOffline } from './install.js';
 import { claim } from './store.js';
 import { restore, onFrames } from './frames.js';
-import { onCamera, resumeCamera, startCamera, stopCamera } from './camera.js';
+import { onCamera, brightness, resumeCamera, startCamera, stopCamera } from './camera.js';
 import { elsewhere, takingOver } from './dialogs.js';
 
 window.__lunchtime = { S, set, setSetting, action, layout };     // for the tests
@@ -19,7 +19,7 @@ startUI();
 startKeyboard();
 startRemote();
 onRemote({ changed: refresh, shoot: () => action('CAPTURE'), others: meaning });
-onAdjust({ changed: refresh, say, restart: () => startCamera() });
+onAdjust({ changed: refresh, say, restart: () => startCamera(), look: brightness });
 onExport({ changed: refresh, say });
 startExportWindow();
 onInstall({ changed: refresh, say });

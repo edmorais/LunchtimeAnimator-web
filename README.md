@@ -54,8 +54,9 @@ to practise with.
   screen shows them all at once. On a phone held sideways, the large keys have a
   page of their own, CAPTURE.
 
-In the top corner, **UI** switches the high-contrast look on and off. Until you
-use it, the app follows your system's contrast setting. **HELP** (only **?** when
+In the top corner, **UI** goes through the four looks: dark, light, dark with high
+contrast, and light with high contrast. The app begins with the dark one, or with
+high contrast if your system asks for it. **HELP** (only **?** when
 there is little room) says how to begin and which version you have. It also lists
 the keyboard shortcuts, if there is a keyboard: on a phone or tablet, they appear
 once you have typed a letter.
@@ -111,6 +112,9 @@ once you have typed a letter.
   changing by itself, which makes a film flicker. Set exposure, white balance and
   focus by hand before you begin. What appears depends on the camera and the
   browser: Chrome and Edge offer the most, Firefox and Safari few or none.
+  When you switch AUTO off, the picture stays as bright as it was: on a phone, the ISO
+  moves by itself for a second or two until it does. After that, a shorter exposure
+  time is darker, and a higher ISO is brighter but has more noise.
   White balance on an Android phone has up to seven steps, from 2850 K to 7000 K. On
   an iPhone you can't choose the colour, only switch AUTO off to hold it.
 
