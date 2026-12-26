@@ -25,9 +25,9 @@ JS = r"""(min) => {
     const k = e.closest('.key, .tab'); if (k) { const range = document.createRange(); range.selectNodeContents(n); const a = range.getBoundingClientRect(), b = k.getBoundingClientRect(); if (a.left < b.left + 1 || a.right > b.right - 1 || a.top < b.top || a.bottom > b.bottom) cut.push(n.data.trim()); } }
   const need = matchMedia('(pointer: coarse)').matches ? 34 : 24;
   for (const e of document.querySelectorAll('.key, .tab, input, select')) if (seen(e)) { const r = (e.closest('.lcd') || e).getBoundingClientRect(); if (r.height < need || r.width < 40) small.push(`${e.textContent.trim().slice(0, 12) || e.dataset.key} ${Math.round(r.width)}x${Math.round(r.height)}`); }
-  // the tiny keys take taps outside their edge, and must not touch the name
+  // the tiny keys take taps outside their edge, and must not touch the name; text is some pixels wider on Linux
   const side = document.getElementById('device').dataset.layout === 'side', nm = (side ? document.querySelector('.display') : document.querySelector('.brand span')).getBoundingClientRect();
-  if (nm.right > document.querySelector('.corner').getBoundingClientRect().left - 6) cut.push('the name meets the corner keys');
+  if (nm.right > document.querySelector('.corner').getBoundingClientRect().left - 14) cut.push('the name meets the corner keys');
   for (const k of document.querySelectorAll('.tiny')) if (seen(k)) { const r = k.getBoundingClientRect(); if ([[r.x + r.width / 2, r.bottom + 5], [r.x - 4, r.y + 5], [r.right + 4, r.y + 5], [r.x + 4, r.top - 3]].some(([x, y]) => document.elementFromPoint(x, y) !== k)) small.push(k.id + ' tap area'); }
   const dv = document.getElementById('device'), foot = [...document.querySelectorAll('.panels, .transport')].filter(seen).reduce((n, e) => Math.max(n, e.getBoundingClientRect().bottom), 0), spill = foot - (dv.getBoundingClientRect().bottom - parseFloat(getComputedStyle(dv).paddingBottom));
   if (spill > 3) cut.push(`the panels leave the case by ${Math.round(spill)} px`);

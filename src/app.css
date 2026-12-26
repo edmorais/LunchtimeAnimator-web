@@ -305,7 +305,7 @@ progress[hidden] { display: none; } progress::-webkit-progress-bar { background:
   .key { letter-spacing: .06em; padding-inline: 4px; }
 }
 .device:not([data-layout="desk"]) .anns i:not(.on) { display: none; }   /* no room for the lamps that are off */
-@media (max-width: 380px) { :root { --lcd: 12px; } .rd-count .big { font-size: 28px; } .tab { font-size: 11px; letter-spacing: 0; } }
+@media (max-width: 380px) { :root { --lcd: 12px; } .offers .brand { letter-spacing: .04em; } .rd-count .big { font-size: 28px; } .tab { font-size: 11px; letter-spacing: 0; } }
 /* ------------------------------------------------------------ a phone held sideways
    Low and wide: the display is one line, the tabs run down the right edge, and
    the capture keys are a page of their own beside the picture. */
