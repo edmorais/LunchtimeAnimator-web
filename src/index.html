@@ -46,12 +46,12 @@ try {
 
 <div class="stage">
 <main class="device" id="device" data-layout="port" data-mode="live">
-  <h1 class="brand"><span>LUNCHTIME ANIMATOR</span><small>STOP-MOTION STATION <!--VERSION--></small></h1>
+  <h1 class="brand"><span>LUNCHTIME ANIMATOR</span></h1>
   <div class="corner">
     <button class="tiny" id="btUpdate" data-act="UPDATE" title="Change to the new version. The take stays." hidden>UPDATE<span class="cap"><svg viewBox="0 0 10 10" aria-hidden="true"><path d="M8.500 5A3.500 3.500 0 1 1 7.300 2.400M7.600.8v1.900H5.700"/></svg></span></button>
     <button class="tiny" id="btInstall" data-act="INSTALL" title="Install as an app" hidden>INSTALL<span class="cap"><svg viewBox="0 0 10 10" aria-hidden="true"><path d="M5 1v5M2.6 3.800 5 6.200 7.400 3.800M1.500 8.500h7"/></svg></span></button>
     <button class="tiny" id="btContrast" data-act="CONTRAST" aria-label="UI high contrast" title="High contrast on or off">UI<span class="cap"><svg viewBox="0 0 10 10" aria-hidden="true"><circle cx="5" cy="5" r="3.8"/><path class="solid" d="M5 1.2a3.8 3.8 0 0 1 0 7.6z"/></svg></span></button>
-    <button class="tiny" id="btHelp" data-act="HELP" aria-label="Help and shortcuts" title="Help and shortcuts (H)">HELP<span class="cap">?</span></button>
+    <button class="tiny" id="btHelp" data-act="HELP" aria-label="Help" title="About, and help"><span class="lb">HELP</span><span class="cap">?</span></button>
   </div>
 
   <header class="display" aria-label="Status">
@@ -200,16 +200,32 @@ try {
       <div class="field"><h3 id="l-qual">FRAME QUALITY</h3>
         <div class="seg" role="group" aria-labelledby="l-qual" data-key="quality">
           <button class="key" data-v="high">HIGH</button><button class="key" data-v="lossless">LOSSLESS</button></div></div>
-      <p class="hint" id="about">Lunchtime Animator <!--VERSION--></p>
     </section>
     </div>
   </div>
 </main>
 </div>
 
-<dialog class="sheet" id="help" aria-labelledby="h-help">
-  <h2 id="h-help">KEYBOARD SHORTCUTS</h2>
-  <dl class="keys" id="helpKeys"></dl>
+<dialog class="sheet" id="help" aria-label="Help">
+  <div class="htabs" id="helpTabs" role="tablist" aria-label="Help pages">
+    <button class="key" type="button" role="tab" id="ht-about" aria-controls="help-about">ABOUT</button>
+    <button class="key" type="button" role="tab" id="ht-keys" aria-controls="help-keys">KEYBOARD SHORTCUTS</button>
+  </div>
+  <div class="hpages">
+    <section id="help-about" role="tabpanel" aria-labelledby="h-about">
+      <header><img src="icons/icon.svg" width="72" height="72" alt=""><div><h2 id="h-about">Lunchtime Animator <!--VERSION--></h2><p>By Eduardo Morais &amp; Claude AI</p></div></header>
+      <p>A stop-motion studio in your browser. You take one picture at a time, move things a little in between, and the pictures become a film.</p>
+      <ol>
+        <li>Fix the camera in place, and press <b>START CAMERA</b>.</li>
+        <li>Press <b>CAPTURE</b>, move something a little, and capture again. The last frame shows through the live picture, so you can see how far you have moved it.</li>
+        <li>Press <b>PLAY</b> to watch the film so far.</li>
+        <li>When it is ready, open <b>EXPORT</b> to save it as an MP4 video or a sequence of images.</li>
+      </ol>
+      <p>Your frames are saved on this device as you shoot, and are never uploaded. The app keeps one take at a time: export a film before you start another.</p>
+      <p class="fine"><a href="https://github.com/edmorais/LunchtimeAnimator-web#readme" target="_blank" rel="noopener">User guide and source code</a>. Free software, under the MIT License. MP4 files are written by <a href="https://mediabunny.dev" target="_blank" rel="noopener">Mediabunny</a> (MPL&#8209;2.0).</p>
+    </section>
+    <section id="help-keys" role="tabpanel" aria-labelledby="ht-keys"><dl class="keys" id="helpKeys"></dl></section>
+  </div>
   <form method="dialog"><button class="key main">CLOSE</button></form>
 </dialog>
 

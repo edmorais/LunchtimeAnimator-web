@@ -59,6 +59,7 @@ export const S = {
   camera: false, starting: false,    // a camera is running, not the test card
   side: false,                       // the layout for a phone held sideways, see layout()
   cams: [], camId: '',               // [{ id, name }], and the one in use
+  keyboard: false,                   // a letter was typed, so there is one
   update: false,                     // a new version is on the device, waiting
   mp4: null, exporting: false,       // can this browser make video? null: not known yet
   source: 'TEST CARD',

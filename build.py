@@ -58,7 +58,7 @@ def build():
         assert (OUT / name).exists(), 'app.css needs %s' % name
     page = read(OUT / 'index.html')
     assert page.count('<!--HEAD-->') == 1
-    assert page.count('<!--VERSION-->') == 2
+    assert page.count('<!--VERSION-->') == 1
     version = json.loads(read(D / 'package.json'))['version']
     write(OUT / 'index.html', page.replace('<!--VERSION-->', version).replace('<!--HEAD-->', '\n'.join('<link rel="modulepreload" href="%s?v=%s">' % (m.name, code) for m in modules))
           .replace('href="app.css"', 'href="app.css?v=%s"' % code).replace('src="main.js"', 'src="main.js?v=%s"' % code))
@@ -66,7 +66,7 @@ def build():
     assert not twice, 'index.html uses an id twice: %s' % twice
     about = re.search(r'<meta name="description" content="([^"]+)"', page).group(1)
     write(OUT / 'manifest.webmanifest', json.dumps(manifest(about), indent=2, ensure_ascii=False) + '\n')
-    for name in re.findall(r'href="([^"#]+)"', page) + [i['src'] for k in ('icons', 'screenshots') for i in manifest(about)[k]]:
+    for name in re.findall(r'(?:href|src)="(?!https:)([^"#]+)"', page) + [i['src'] for k in ('icons', 'screenshots') for i in manifest(about)[k]]:
         assert (OUT / name).exists(), 'missing: %s' % name
 
     # The service worker keeps every file the app uses. Its version is made from

@@ -96,8 +96,6 @@ button, select { font: inherit; color: inherit; }
 
 .brand { position: absolute; top: 9px; left: calc(var(--pad) + 1px); display: flex; gap: 18px; align-items: baseline;
   pointer-events: none; font-weight: 600; font-size: 11px; letter-spacing: .3em; line-height: 1; color: #a8b2c4; }
-.brand small { font-size: 9.5px; letter-spacing: .26em; color: #909bae; font-weight: 600; }
-.device:is([data-layout="desk"], [data-layout="land"]) #about { display: none; }     /* the version is beside the name there */
 /* tiny keys in the case's top margin, name then symbol; the area that takes a tap is larger than the key */
 .corner { position: absolute; z-index: 2; top: 4px; right: var(--pad); display: flex; gap: 12px; }
 /* odd height and odd line heights: the capitals (7 px) and the symbols (11 and 9 px) centre on whole pixels */
@@ -108,8 +106,6 @@ button, select { font: inherit; color: inherit; }
 .tiny::after { content: ""; position: absolute; inset: calc(-12px - var(--bw)) calc(-6px - var(--bw)) calc(-8px - var(--bw)); }   /* measured inside the outline */
 @media (hover: hover) { .tiny:hover { background-color: var(--key-hi); color: #fff; } }
 .tiny:active { transform: translateY(1px); }
-/* the help is a list of keyboard shortcuts, so a phone has no key for it; H still opens it on a tablet with a keyboard */
-@media (hover: none) and (pointer: coarse) { #btHelp { display: none; } .device { --corner: 74px; } }
 .device.offers { --offer: 92px; }     /* INSTALL or UPDATE is there too */
 #btUpdate { border-color: var(--vfd); color: #fff; }
 .tiny svg { width: 11px; height: 11px; fill: none; stroke: var(--vfd); stroke-width: 1.3; stroke-linecap: round; stroke-linejoin: round; } .tiny .solid { fill: var(--vfd); stroke: none; }
@@ -286,6 +282,16 @@ progress { appearance: none; -webkit-appearance: none; display: block; width: 10
 progress[hidden] { display: none; } progress::-webkit-progress-bar { background: var(--well); } progress::-webkit-progress-value { background: var(--vfd); } progress::-moz-progress-bar { background: var(--vfd); }
 .sheet .key[hidden] { display: none; } #export form { flex-wrap: wrap; } #export .key { flex: 1 1 88px; width: auto; min-width: 0; padding-inline: 8px; }
 #exText { font-variant-numeric: tabular-nums; min-height: 3em; }
+/* the help: both pages in one place, so the window has the size of the larger */
+.htabs { display: flex; gap: 8px; margin-bottom: 16px; } .htabs .key { flex: 1; min-width: 0; }
+.hpages { display: grid; } .hpages > section { grid-area: 1 / 1; min-width: 0; } .hpages > .off { visibility: hidden; }
+#help header { display: flex; align-items: center; gap: 16px; margin-bottom: 14px; } #help header img { flex: none; }
+#help h2 { margin: 0; font-size: 20px; letter-spacing: .02em; line-height: 1.25; } #help header p { color: var(--ink-dim); }
+#help ol { margin: 10px 0; padding-left: 1.4em; display: grid; gap: 5px; font-size: 14px; font-weight: 500; line-height: 1.45; } #help li::marker { color: var(--vfd); font-weight: 700; } #help b { font-weight: 700; color: var(--ink-key); }
+#help form { position: sticky; bottom: -18px; margin: 0 -18px -18px; padding: 14px 18px 18px; background: linear-gradient(transparent, #171b21 12px); }      /* always within reach */
+[data-contrast="more"] #help form { background: #000; }
+@media (max-width: 600px) { .hpages > .off { display: none; } #help { align-content: start; } }      /* one column of shortcuts is too long to keep room for */
+#help .fine { margin-bottom: 0; } #help a { color: var(--vfd); text-underline-offset: 2px; }
 .keys { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 250px), 1fr)); gap: 5px 22px; font-size: 14px; font-weight: 500; }
 .keys div { display: flex; gap: 10px; align-items: baseline; } .keys dt { flex: none; width: 92px; font-weight: 700; color: var(--vfd); }
 
@@ -293,7 +299,8 @@ progress[hidden] { display: none; } progress::-webkit-progress-bar { background:
 @media (max-width: 420px) {
   :root { --pad: 10px; --lcd: 13.333px; --gap: 9px; }
   .stage { padding-inline: max(8px, env(safe-area-inset-left)) max(8px, env(safe-area-inset-right)); }
-  .brand small { display: none; }
+  /* INSTALL or UPDATE leaves less room for the others */
+  .offers .brand { letter-spacing: .14em; } .offers #btHelp .lb { display: none; } .offers #btHelp { padding-inline: 8px; }
   .tab { font-size: 11.500px; letter-spacing: .05em; }
   .key { letter-spacing: .06em; padding-inline: 4px; }
 }
@@ -338,7 +345,7 @@ progress[hidden] { display: none; } progress::-webkit-progress-bar { background:
 }
 [data-contrast="more"] :is(.device, .display, .key, .tab, .monitor, .sheet, .osd, .brand, .tiny, #rdMode) { box-shadow: none; text-shadow: none; }
 [data-contrast="more"] .stage { background: #000; }
-[data-contrast="more"] :is(.brand, .brand small, .tiny) { color: #fff; }
+[data-contrast="more"] :is(.brand, .tiny) { color: #fff; }
 [data-contrast="more"] :is(.device, .sheet, .tab, .jog) { border-color: #fff; }
 [data-contrast="more"] .tiny[aria-pressed="true"] { background: #fff; color: #000; } [data-contrast="more"] .tiny[aria-pressed="true"] svg { stroke: #000; } [data-contrast="more"] .tiny[aria-pressed="true"] .solid { fill: #000; }
 [data-contrast="more"] .device:not([data-layout="desk"]) .panels, [data-contrast="more"] .device[data-layout="desk"] .panel { background: #000; border-color: #fff; box-shadow: none; }

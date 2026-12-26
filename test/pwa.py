@@ -43,7 +43,7 @@ with sync_playwright() as p:
     take = lambda: pg.evaluate(T + 'S.take.order')
     caches = lambda: pg.evaluate("(async () => (await caches.keys()).sort())()")
     def again(): pg.reload(); pg.wait_for_function(READY)
-    check(package['version'] in pg.inner_text('.brand small'), 'the page says its version', pg.inner_text('.brand small'))
+    check('Lunchtime Animator ' + package['version'] == pg.text_content('#h-about'), 'the page says its version', pg.text_content('#h-about'))
     until(pg, 'navigator.serviceWorker.controller', 20000); check(pg.evaluate('!!navigator.serviceWorker.controller'), 'the first visit already has the app on the device')
     for i in (1, 2, 3): pg.click('[data-act=CAPTURE]'); until(pg, T + "S.save === '' && " + T + 'S.take.size === %d' % i)
     was = take()

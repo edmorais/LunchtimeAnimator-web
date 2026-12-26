@@ -35,6 +35,7 @@ app needs.
 | `monitor.js` | The live picture, onion skin, guides and text |
 | `export-window.js`, `exporter.js` | The export window; making the files |
 | `plan.js`, `zip.js`, `yuv.js` | Names, sizes and bitrates; ZIP files; colours for video |
+| `help.js` | The help window: ABOUT, and the shortcuts where there is a keyboard |
 | `install.js` | INSTALL, UPDATE, and starting the service worker |
 | `dialogs.js`, `awake.js` | Windows that ask; keeping the screen on |
 
@@ -47,6 +48,10 @@ can test them.
 control needs a `data-act`, `data-key` or `data-toggle` attribute in `index.html`
 (they are listed in `ui.js`), or a line in `KEYS` in `input.js`, which also fills
 the help window.
+
+**Is there a keyboard?** A browser doesn't say. A computer is taken to have one. On a
+phone or tablet, the first letter typed sets `S.keyboard`; the key of a remote doesn't
+count.
 
 **The take is a list of picture ids.** A picture held for two frames is in the list
 twice. An edit makes a new list, and undo goes back to an earlier one. A picture is

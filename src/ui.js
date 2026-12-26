@@ -8,6 +8,7 @@ import { pad, timecode } from './take.js';
 import { KEYS } from './input.js';
 import { keyName } from './remote.js';
 import { rows } from './adjust.js';
+import { startHelp, drawHelp } from './help.js';
 import { canInstall } from './install.js';
 import { outlook, canFolder } from './export-window.js';
 
@@ -337,7 +338,7 @@ export function sync() {
   $('btUpdate').hidden = !S.update; $('btInstall').hidden = S.update || !canInstall();
   device.classList.toggle('offers', S.update || canInstall());
   $('exInfo').textContent = outlook();
-  drawTabs();
+  drawTabs(); drawHelp();
 
   // the display
   $('rdMode').textContent = S.mode.toUpperCase();
@@ -406,7 +407,7 @@ export function layout() {
 export function startUI() {
   bind(); bindFaders(); bindJog(); bindDrag();
   const names = { ' ': 'Space' };
-  $('helpKeys').replaceChildren(...KEYS.map(([keys, text]) => {
+  startHelp(KEYS.map(([keys, text]) => {
     const row = document.createElement('div'), k = document.createElement('dt'), v = document.createElement('dd');
     k.textContent = keys.slice(0, 2).map((s) => names[s] || s.replace(/\b[a-z]$/, (c) => c.toUpperCase())).join('  ');
     v.textContent = text;

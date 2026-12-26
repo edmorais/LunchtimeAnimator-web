@@ -17,7 +17,7 @@ export const KEYS = [
   [['p'], 'Play the whole take, or stop', 'PLAY'], [['l'], 'Play the last frames', 'PLAYLAST'], [['r'], 'Loop on or off', 'LOOP'],
   [['o'], 'Onion skin: off, 1, 3, difference', 'ONION'], [['+', '=', '↑'], 'Stronger onion skin', 'MIX', 5], [['-', '↓'], 'Weaker onion skin', 'MIX', -5],
   [['f'], 'Change the frame rate', 'FPS'], [['m'], 'Mirror', 'MIRROR'], [['g'], 'Guides', 'GUIDES'], [['t'], 'Time-lapse on or off', 'LAPSE'],
-  [['c'], 'Start or choose the camera', 'CHOOSE'], [['a'], 'Adjust the camera', 'ADJUST'], [['e'], 'Export', 'EXPORT'], [['n'], 'New take', 'NEWTAKE'], [['h', '?'], 'Help', 'HELP'],
+  [['c'], 'Start or choose the camera', 'CHOOSE'], [['a'], 'Adjust the camera', 'ADJUST'], [['e'], 'Export', 'EXPORT'], [['n'], 'New take', 'NEWTAKE'], [['h', '?'], 'Show these shortcuts', 'HELP', 'keys'],
 ];
 const ARROWS = { ArrowLeft: '←', ArrowRight: '→', ArrowUp: '↑', ArrowDown: '↓', ' ': 'Space' };
 const map = new Map(KEYS.flatMap(([keys, , id, arg]) => keys.map((k) => [k, [id, arg]])));
@@ -42,6 +42,7 @@ export const meaning = (id) => { const r = KEYS.find(([keys]) => keys.includes(A
 let swallow = '';                    // the key whose release must do nothing
 export function startKeyboard() {
   addEventListener('keydown', (e) => {
+    if (!S.keyboard && /^\p{L}$/u.test(e.key) && !isListening() && keyId(e) !== set.remote) S.keyboard = true;      // a remote sends other keys, or its own
     if (isListening()) {             // the next key becomes the remote's; Esc and Tab still work the window
       if (['Escape', 'Tab'].includes(e.key)) return;
       e.preventDefault();

@@ -7,6 +7,7 @@ import { awake, isAwake } from './awake.js';
 import { openRemote } from './remote.js';
 import * as adjust from './adjust.js';
 import { startExport } from './export-window.js';
+import { help } from './help.js';
 import { install, update } from './install.js';
 import { source, grab, shapeProblem, startCamera, stopCamera, tune } from './camera.js';
 import { ask } from './dialogs.js';
@@ -183,7 +184,7 @@ const A = {
     setSetting('contrast', on === asked ? 'auto' : on ? 'on' : 'off');
     say('HIGH CONTRAST ' + (on ? 'ON' : 'OFF'));
   },
-  HELP() { const d = document.getElementById('help'); d.open ? d.close() : d.showModal(); },
+  HELP(page = 'about') { help(page); },
   PLAY() { S.mode === 'play' ? stop() : play(0, S.take.size - 1); },
   PLAYLAST() { play(S.take.size - set.last, S.take.size - 1); },
   LAPSE() {

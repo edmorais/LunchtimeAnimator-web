@@ -55,8 +55,10 @@ to practise with.
   page of their own, CAPTURE.
 
 In the top corner, **UI** switches the high-contrast look on and off. Until you
-use it, the app follows your system's contrast setting. On a computer, **HELP**
-lists the keyboard shortcuts.
+use it, the app follows your system's contrast setting. **HELP** (only **?** when
+there is little room) says how to begin and which version you have. It also lists
+the keyboard shortcuts, if there is a keyboard: on a phone or tablet, they appear
+once you have typed a letter.
 
 ---
 
@@ -255,6 +257,6 @@ settings are kept too.
 [ROADMAP.md](ROADMAP.md) lists what may come next. [DEVELOPERS.md](DEVELOPERS.md)
 explains how the app is built and tested.
 
-Lunchtime Animator is by Eduardo Morais, under the [MIT License](LICENSE). It
+Lunchtime Animator is by Eduardo Morais & Claude AI, under the [MIT License](LICENSE). It
 includes [Mediabunny](vendor/README.md) (MPL-2.0) and the
 [Saira Semi Condensed](fonts/saira-semi-condensed-OFL.txt) font (OFL).
