@@ -1,6 +1,6 @@
 # Roadmap
 
-What may come after 0.9.0. Nothing here has a date.
+What may come after 0.9.1. Nothing here has a date.
 
 ## Before 1.0
 

@@ -12,7 +12,7 @@ stay on your device: nothing is uploaded.
 ![Lunchtime Animator on a computer: a clay ball hops over a table, with its last three positions showing through](pwa-src/screenshots/wide.webp)
 
 It is the web version of LunchBox, a stop-motion station for Windows. This is
-version 0.9.0.
+version 0.9.1.
 
 ---
 
