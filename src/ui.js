@@ -270,7 +270,7 @@ function drawAdjust() {
     if (adjOpen) { $('panels').scrollTop = 0; for (const ms of [400, 1500]) setTimeout(() => { if (S.adjust) drawAdjust(); }, ms); }    // Chrome tells late what a camera can do
     else if (document.activeElement === document.body || $('p-adjust').contains(document.activeElement)) setTimeout(() => $('btAdjust').focus({ preventScroll: true }));
   }
-  if (!S.adjust) return;
+  if (!S.adjust || (S.starting && adjWas)) return;      // it starts again for AUTO: the rows stay
   const { rows: list, missing, changed } = rows(), key = list.map((r) => r.id + r.key).join();
   if (key !== adjWas || !$('adjs').children.length) {
     adjWas = key;

@@ -47,6 +47,19 @@ PHONE_CAMERA = """(() => {
     if (__refuse === 'mixed' && advanced.length && size.width) throw new DOMException('Mixing is not supported', 'OverconstrainedError'); if (__refuse === 'all' && advanced.length) throw new DOMException('no', 'OverconstrainedError');
     if (size.width) await ac.call(this, size); if (advanced.length || __refuse === 'forgets') Object.assign(of(this), { ...first }); for (const a of advanced) Object.assign(of(this), a); };
 })()"""
+# White balance as on phones, on top of PHONE_CAMERA: as Chrome on Android does it, with a lock that stops everything,
+# or as in Safari. __android: the presets and the lock this phone has; __shows() tells what the picture looks like.
+WB_ANDROID = """(() => { window.__android ||= { has: [2850, 2950, 4250, 4600, 5000, 6000, 7000], lock: true };
+  const P = MediaStreamTrack.prototype, { getCapabilities: gc, getSettings: gs, applyConstraints: ac } = P, st = new WeakMap(), of = (t) => { if (!st.has(t)) st.set(t, { mode: 'continuous', temp: 0, awb: 0, locked: false, shows: 0 }); return st.get(t); };
+  P.getCapabilities = function () { return { ...gc.call(this), whiteBalanceMode: ['continuous', ...(__android.lock ? ['manual'] : [])], colorTemperature: { min: 2850, max: 7000, step: 50 } }; };
+  P.getSettings = function () { const d = of(this); return { ...gs.call(this), whiteBalanceMode: d.awb ? 'manual' : 'continuous', colorTemperature: d.awb }; };
+  P.applyConstraints = async function (c) { const d = of(this), a = Object.assign({}, ...(c?.advanced || [])); await ac.call(this, c);
+    if (a.whiteBalanceMode) d.mode = a.whiteBalanceMode; if (a.colorTemperature > 0) d.temp = a.colorTemperature;
+    if (d.mode === 'continuous') { d.locked = false; d.awb = 0; } else d.locked = true;
+    if (d.temp && __android.has.length) d.awb = __android.has.reduce((x, y) => (Math.abs(y - d.temp) < Math.abs(x - d.temp) ? y : x)); if (!d.locked) d.shows = d.awb; };
+  window.__shows = () => { const d = of(document.getElementById('cam').srcObject.getVideoTracks()[0]); return d.locked && !d.shows ? 'locked' : d.shows || 'auto'; }; })()"""
+WB_SAFARI = """(() => { const P = MediaStreamTrack.prototype, gc = P.getCapabilities, gs = P.getSettings; P.getCapabilities = function () { return { whiteBalanceMode: ['manual', 'continuous'] }; };
+  P.getSettings = function () { const { width, height, deviceId, whiteBalanceMode } = gs.call(this); return { width, height, deviceId, whiteBalanceMode }; }; })()"""
 # Chrome's offer to install the app; what became of it is in __offer
 OFFER = "(() => { const e = new Event('beforeinstallprompt', { cancelable: true }); window.__offer = 'made'; e.prompt = () => { __offer = 'asked'; }; e.userChoice = Promise.resolve({ outcome: window.__answer || 'accepted' }); dispatchEvent(e); return e.defaultPrevented; })()"
 # import(__module('frames.js')) gives a test the module the page is using: the same address, version and all

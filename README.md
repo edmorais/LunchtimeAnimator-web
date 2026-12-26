@@ -106,12 +106,13 @@ once you have typed a letter.
   camera can do.
 - **MIRROR** flips the picture left to right, also in the saved frames. **GUIDES**
   shows lines to frame with. **TEXT** shows or hides the information over the
-  picture. Warnings always
-  show. Guides and text are never in your frames.
+  picture. Warnings always show. Guides and text are never in your frames.
 - **ADJUST EXPOSURE, FOCUS…** locks the settings that a camera otherwise keeps
   changing by itself, which makes a film flicker. Set exposure, white balance and
   focus by hand before you begin. What appears depends on the camera and the
   browser: Chrome and Edge offer the most, Firefox and Safari few or none.
+  White balance on an Android phone has up to seven steps, from 2850 K to 7000 K. On
+  an iPhone you can't choose the colour, only switch AUTO off to hold it.
 
 All frames of a take have the same shape. If you turn the phone or change the crop
 in the middle of a take, the app says what to put back.

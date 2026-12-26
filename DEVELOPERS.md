@@ -64,6 +64,12 @@ frames in advance.
 **Saving.** The list and its new pictures are written in one transaction, so a saved
 take never names a missing picture. A Web Lock lets only one window work on it.
 
+**White balance on phones.** Chrome on Android offers a range of temperatures, but
+sets the nearest of seven presets. `adjust.js` knows it by that range. Three things
+differ there: the temperature is asked for without the "manual" mode, which is a lock;
+AUTO needs a new start of the camera, because the last preset stays; and on AUTO the
+temperature isn't told. Safari can hold white balance but not set it, so it gets one key.
+
 **Layouts.** `layout()` in `ui.js` picks one of four and sets `data-layout`: `port`,
 `land`, `desk`, and `side` for a phone held sideways.
 
@@ -129,6 +135,7 @@ over HTTPS, and nowhere else.
 | `ui.py` | Every control by click and by key |
 | `play.py` | Playback, long takes, dragging frames |
 | `gear.py` | Self-timer, time-lapse, remotes, gamepads, camera adjustments |
+| `white.py` | White balance the way Chrome on Android and Safari do it |
 | `export.py` | ZIP, folder and MP4, opened again with other programs' code |
 | `pwa.py` | Installing, no network, new versions |
 | `look.py` | Every size in both looks: contrast, key sizes, nothing cut off. Saves pictures in `shots/` |
