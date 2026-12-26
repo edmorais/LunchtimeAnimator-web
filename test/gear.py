@@ -21,7 +21,7 @@ with sync_playwright() as p:
     put = lambda q=None, **kw: [(q or pg).evaluate("([k, v]) => { window.__lunchtime.setSetting(k, v); window.__lunchtime.action('SET', { k, v }); }", [k, v]) for k, v in kw.items()]
     label = lambda: pg.inner_text('#capLabel')
     # does an action and reads the page after two redraws and `ms`, all in one step: messages don't stay for a slow machine
-    snap = lambda a, ms=0: pg.evaluate("async ([a, ms]) => { const L = window.__lunchtime, S = L.S, t = (i) => document.getElementById(i).textContent; L.action(a); for (let i = 0; i < 2; i++) await new Promise(requestAnimationFrame); const o = { lapse: S.lapse, lapsing: S.lapsing, mode: S.mode, n: S.take.size, count: S.count, note: t('note'), lcd: t('rdMsg'), osd: t('osdTL'), label: t('capLabel') }; await new Promise((r) => setTimeout(r, ms)); return { ...o, later: S.take.size }; }", [a, ms])
+    snap = lambda a, ms=0: pg.evaluate("async ([a, ms]) => { const L = window.__lunchtime, S = L.S, t = (i) => document.getElementById(i).textContent; L.action(a); for (let i = 0; i < 2; i++) await new Promise(requestAnimationFrame); const o = { lapse: S.lapse, lapsing: S.lapsing, mode: S.mode, n: S.take.size, count: S.count, lcd: t('rdMsg'), osd: t('osdTL'), low: t('osdBL'), label: t('capLabel') }; await new Promise((r) => setTimeout(r, ms)); return { ...o, later: S.take.size }; }", [a, ms])
 
     # self-timer
     pg.click('[data-key="timer"] [data-v="10"]'); act('CAPTURE'); check(n() == 0 and 1 <= int(pg.inner_text('#count')) <= 10 and label() == 'CANCEL', 'with the self-timer, CAPTURE counts down', (n(), pg.inner_text('#count'), label()))
@@ -33,16 +33,16 @@ with sync_playwright() as p:
 
     # time-lapse
     pg.fill('input[data-key="interval"]', '60'); r = pg.evaluate("[__lunchtime.set.interval, document.querySelector('[data-key=interval]').previousElementSibling.textContent]"); check(r == [60, '60.0 S'], 'INTERVAL goes up to a minute', r); pg.evaluate('document.activeElement.blur()')
-    put(interval=0.5); k = n(); r = snap('LAPSE', 1200); check(r['lapse'] and not r['lapsing'] and r['mode'] == 'live', 'TIME-LAPSE gets it ready, on the live picture', r); check(r['note'] == '' and 'PRESS CAPTURE' in r['lcd'] and 'READY' in r['osd'], 'the display and the text say so, and nothing covers the picture', r)
+    put(interval=0.5); k = n(); r = snap('LAPSE', 1200); check(r['lapse'] and not r['lapsing'] and r['mode'] == 'live', 'TIME-LAPSE gets it ready, on the live picture', r); check('PRESS CAPTURE' in r['lcd'] and r['low'] == r['lcd'] and 'READY' in r['osd'], 'the display and the text say so', r)
     check(r['later'] == k, 'nothing is captured until then', r); pg.keyboard.press('t'); check(not S('lapse'), 'T switches it off'); pg.keyboard.press('t'); check(S('lapse'), 'and on')
-    r = snap('CAPTURE'); check(r['lapsing'] and r['n'] > k and r['label'] == 'STOP' and 'PRESS STOP' in r['note'], 'CAPTURE starts it with a first frame, and becomes STOP', r)
+    r = snap('CAPTURE'); check(r['lapsing'] and r['n'] > k and r['label'] == 'STOP' and 'PRESS STOP' in r['lcd'], 'CAPTURE starts it with a first frame, and becomes STOP', r)
     until(pg, T + 'S.take.size >= %d' % (k + 3)); check(n() >= k + 3, 'it captures by itself', n() - k); check(pg.evaluate('__locks') == 1, 'and keeps the screen on')
     check(pg.inner_text('#osdTL').find('LAPSE') >= 0 and 'on' in pg.locator('[data-ann=lapse]').get_attribute('class'), 'the display says so')
     pg.keyboard.press('ArrowLeft'); k = n(); pg.wait_for_timeout(1300); check(n() == k and 'WAITING' in pg.inner_text('#osdTL'), 'it waits while another frame is looked at', (n() - k, pg.inner_text('#osdTL')))
     act('LIVE'); pg.evaluate(T + "action('NEWTAKE')"); k = n(); pg.wait_for_timeout(1300); check(n() == k, 'and while the app asks something'); pg.click('#askNo'); until(pg, T + 'S.take.size > %d' % k); check(n() > k, 'then goes on')
     r = pg.evaluate("""async () => { const a = await import(__module('actions.js')), S = window.__lunchtime.S, n = S.take.size, t = performance.now(); a.tick(t + 60000); const one = S.take.size - n; a.tick(t + 60100); const two = S.take.size - n; a.tick(t + 60620); return [one, two, S.take.size - n]; }""")
     check(r == [0, 0, 1], 'back from the background it starts a new interval, with no burst of frames', r)
-    r = snap('CAPTURE', 900); k = r['n']; check(r['later'] == k and r['lapse'] and not r['lapsing'] and r['label'] == 'CAPTURE' and 'STOPPED' in r['note'], 'CAPTURE again stops it, and it stays ready', r); act('CAPTURE'); check(S('lapsing'), 'the key on the page starts it'); pg.keyboard.press('Space'); check(not S('lapsing'), 'and Space stops it'); k = n()
+    r = snap('CAPTURE', 900); k = r['n']; check(r['later'] == k and r['lapse'] and not r['lapsing'] and r['label'] == 'CAPTURE' and 'STOPPED' in r['lcd'], 'CAPTURE again stops it, and it stays ready', r); act('CAPTURE'); check(S('lapsing'), 'the key on the page starts it'); pg.keyboard.press('Space'); check(not S('lapsing'), 'and Space stops it'); k = n()
     put(timer=2); r = snap('CAPTURE'); check(r['count'] > 0 and not r['lapsing'] and r['n'] == k, 'with the self-timer it counts down first', r); until(pg, T + 'S.lapsing && ' + T + 'S.take.size > %d' % (k + 1)); check(S('lapsing') and n() > k + 1, 'and then begins', n() - k); put(timer=0)
     pg.keyboard.press('t'); k = n(); pg.wait_for_timeout(900); check(n() == k and not S('lapse') and not S('lapsing'), 'T switches it off'); until(pg, '__locks === 0'); check(pg.evaluate('__locks') == 0, 'and the screen may sleep again', pg.evaluate('__locks'))
 

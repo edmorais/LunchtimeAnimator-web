@@ -3,7 +3,6 @@
 import { S, set, highContrast } from './state.js';
 import { action, onChange } from './actions.js';
 import { aspect, fit } from './monitor.js';
-import { shapeProblem } from './camera.js';
 import { thumb, size } from './frames.js';
 import { pad, timecode } from './take.js';
 import { KEYS } from './input.js';
@@ -355,9 +354,7 @@ export function sync() {
   const left = S.msgUntil - performance.now(), msg = $('rdMsg'), text = left > 0 ? S.msg : '';
   if (msg.textContent !== text) msg.textContent = text;
   msg.classList.toggle('bad', S.msgBad);
-  // trouble is also written over the picture: on a phone the display has no room for it
-  const note = (S.msgBad && text) || (S.mode === 'live' && S.ready && shapeProblem()) || (S.msgBig && text) || '';
-  $('note').hidden = !note; $('note').textContent = note; $('note').classList.toggle('info', !!note && !S.msgBad && note === S.msg);
+  S.msgCut = !!text && msg.scrollWidth > msg.clientWidth;      // then monitor.js writes it over the picture's corner
   clearTimeout(msgT);
   if (left > 0) msgT = setTimeout(sync, left + 20);
 

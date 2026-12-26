@@ -77,8 +77,12 @@ function drawGuides() {
 let osdWas = '';
 function drawOsd(now) {
   const t = S.take, small = $('osd').classList.contains('small'), osd = $('osd');
-  osd.hidden = !set.osd;
-  if (!set.osd) return;
+  // The last message; on a phone only trouble, or what the display cuts off.
+  // Trouble shows even with TEXT off.
+  const wrong = S.mode === 'live' && S.ready ? shapeProblem() : '', msg = now < S.msgUntil && (!small || S.msgCut || S.msgBad) ? S.msg : '';
+  const bad = msg ? S.msgBad : !!wrong;
+  osd.hidden = !set.osd && !bad;
+  if (osd.hidden) return;
   const mode = S.mode === 'play' ? `PLAY ${set.fps} FPS` : S.flip && !t.empty ? 'LAST FRAME' : S.mode.toUpperCase();
   const tl = [mode];
   if (S.mode === 'live' && !small) {
@@ -88,10 +92,12 @@ function drawOsd(now) {
   if (S.lapse) tl.push(!S.lapsing ? 'LAPSE READY' : S.lapseLeft === null ? 'LAPSE WAITING' : `LAPSE ${S.lapseLeft.toFixed(1)}S`);
   const tr = small ? [] : [`F${pad(t.head + 1, 4)}/${pad(t.size, 4)}`, timecode(Math.max(0, t.head), set.fps)];
   const f = frameSize();
-  const bl = small ? [] : [now < S.msgUntil ? S.msg : `${S.source}  ${f.w}X${f.h}${set.mirror ? '  MIRROR' : ''}`];
-  const key = JSON.stringify([tl, tr, bl]);
+  const bl = msg || wrong ? [msg || wrong] : small ? [] : [`${S.source}  ${f.w}X${f.h}${set.mirror ? '  MIRROR' : ''}`];
+  if (!set.osd) tl.length = tr.length = 0;
+  const key = JSON.stringify([tl, tr, bl, bad]);
   if (key === osdWas) return;
   osdWas = key;
+  $('osdBL').classList.toggle('bad', bad);
   for (const [id, lines] of [['osdTL', tl], ['osdTR', tr], ['osdBL', bl]])
     $(id).replaceChildren(...lines.map((s) => { const e = document.createElement('span'); e.textContent = s; return e; }));
 }

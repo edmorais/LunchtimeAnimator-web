@@ -104,7 +104,8 @@ lists the keyboard shortcuts.
   camera can do.
 - **MIRROR** flips the picture left to right, also in the saved frames. **GUIDES**
   shows lines to frame with. **TEXT** shows or hides the information over the
-  picture. Guides and text are never in your frames.
+  picture. Warnings always
+  show. Guides and text are never in your frames.
 - **ADJUST EXPOSURE, FOCUS…** locks the settings that a camera otherwise keeps
   changing by itself, which makes a film flicker. Set exposure, white balance and
   focus by hand before you begin. What appears depends on the camera and the

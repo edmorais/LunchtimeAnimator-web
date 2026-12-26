@@ -31,8 +31,8 @@ export function begin() {            // the saved take is in place, or there was
   changed();
 }
 
-export function say(msg, bad = false, ms = 2600, big = false) {
-  S.msg = msg; S.msgBad = bad; S.msgBig = big; S.msgUntil = performance.now() + ms;
+export function say(msg, bad = false, ms = 2600) {
+  S.msg = msg; S.msgBad = bad; S.msgUntil = performance.now() + ms;
   changed();
 }
 
@@ -95,7 +95,7 @@ function startLapse() {
   if (S.starting || !source.width || shapeProblem()) return shoot();     // it says why not
   withCamera = S.camera; S.lapsing = true;
   shoot(true); lapse.begin(performance.now());
-  say(`A FRAME EVERY ${set.interval.toFixed(1)} S. PRESS STOP TO END`, false, 4000, true);
+  say(`A FRAME EVERY ${set.interval.toFixed(1)} S. PRESS STOP TO END`, false, 4000);
   setTimeout(() => { if (S.lapsing && !isAwake()) say('KEEP THE SCREEN ON: IT MAY SLEEP', true, 7000); }, 4000);
 }
 const fire = () => (S.lapse ? startLapse() : shoot());
@@ -126,7 +126,7 @@ const flag = (k, name) => () => { setSetting(k, !set[k]); say(`${name} ${set[k] 
 const A = {
   CAPTURE() {
     if (timer.on) { timer.stop(); S.count = 0; return say('TIMER STOPPED'); }
-    if (S.lapsing) { S.lapsing = false; return say('TIME-LAPSE STOPPED. CAPTURE STARTS IT AGAIN', false, 4000, true); }
+    if (S.lapsing) { S.lapsing = false; return say('TIME-LAPSE STOPPED. CAPTURE STARTS IT AGAIN', false, 4000); }
     if (!set.timer || S.starting || shapeProblem()) return fire();
     if (S.mode !== 'live') live();
     const now = performance.now();

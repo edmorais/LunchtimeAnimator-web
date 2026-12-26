@@ -70,7 +70,7 @@ with sync_playwright() as p:
     pg.evaluate(T + "action('NEWTAKE')"); pg.click('#askYes'); pg.click('[data-key="crop"] [data-v="1:1"]'); act('CAPTURE')
     c = pg.evaluate("() => { const c = document.querySelector('.fr.on canvas'); return [c.width, c.height, ...c.getContext('2d').getImageData(3, 10, 1, 1).data]; }")
     check(c[0] == c[1] and c[2] > 150 and c[3] > 150 and c[4] < 60, 'a 1:1 crop saves the middle of the picture', c); pg.click('[data-key="crop"] [data-v="full"]')
-    check('1:1' in pg.locator('#note').inner_text(), 'without the crop, the take says which one it needs', pg.locator('#note').inner_text()); act('UNDO'); act('UNDO')
+    until(pg, "document.getElementById('osdBL').textContent.includes('1:1')"); check('1:1' in pg.locator('#osdBL').inner_text(), 'without the crop, the take says which one it needs', pg.locator('#osdBL').inner_text()); was = setting('osd'); pg.evaluate(T + "action('SET', { k: 'osd', v: false })"); pg.evaluate('new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)))'); check(pg.is_visible('#osdBL') and pg.inner_text('#osdTL') == '', 'also with TEXT off, but nothing else', pg.inner_text('#osd')); pg.evaluate("(v) => __lunchtime.action('SET', { k: 'osd', v })", was); act('UNDO'); act('UNDO')
 
     # what is done right after a window closes counts, even if the browser tells late that it has closed
     lt = open_page(b, url, 'laptop-1280x720', init=LATE_CLOSE); size = lambda: lt.evaluate(T + 'S.take.size'); lt.keyboard.press('Space'); lt.keyboard.press('n')

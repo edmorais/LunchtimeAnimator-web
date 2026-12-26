@@ -144,11 +144,9 @@ button, select { font: inherit; color: inherit; }
 .osd span { background: rgba(0,0,0,.82); padding: 0 .4em; }
 .osd-tl { left: 2.5%; top: 3.500%; } .osd-tl span:first-child { color: var(--accent); }
 .osd-tr { right: 2.5%; top: 3.500%; } .osd > .osd-tr { align-items: flex-end; }
-.osd-bl { left: 2.5%; bottom: 3.500%; max-width: 95%; }
+.osd-bl { left: 2.5%; bottom: 3.500%; max-width: 95%; } .osd-bl.bad span { color: var(--live); }
 /* over the picture: what went wrong, in full, and the key that starts the camera */
-.call { position: absolute; left: 0; right: 0; bottom: 12%; display: flex; flex-direction: column; align-items: center; gap: 10px; pointer-events: none; }
-.note { max-width: min(90%, 420px); padding: 9px 14px; border-radius: var(--r); background: rgba(0,0,0,.88); color: #fff; border-left: 4px solid var(--live); font-size: 14px; font-weight: 600; line-height: 1.35; text-wrap: balance; }
-.note.info { border-left-color: var(--vfd); }
+.call { position: absolute; left: 0; right: 0; bottom: max(12%, 40px); display: flex; justify-content: center; pointer-events: none; }
 .call .key { pointer-events: auto; min-height: 48px; padding: 0 20px; gap: 10px; font-size: 13px; box-shadow: 0 2px 14px rgba(0,0,0,.55); }
 .call svg { width: 22px; height: 22px; }
 /* the self-timer, large enough to read from behind the set */

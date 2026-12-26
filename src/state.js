@@ -62,5 +62,5 @@ export const S = {
   update: false,                     // a new version is on the device, waiting
   mp4: null, exporting: false,       // can this browser make video? null: not known yet
   source: 'TEST CARD',
-  msg: '', msgBad: false, msgBig: false, msgUntil: 0,     // bad: trouble; big: also written over the picture
+  msg: '', msgBad: false, msgCut: false, msgUntil: 0,     // bad: trouble; cut: the display has no room for all of it
 };

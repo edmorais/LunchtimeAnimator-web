@@ -117,7 +117,7 @@ with sync_playwright() as p:
         check(abs(r['width'] / r['height'] - 720 / 1280) < .02 and r['height'] > 280, 'an upright phone gives an upright monitor', r); q = ph.evaluate("[document.querySelector('.display').scrollHeight - document.querySelector('.display').clientHeight, document.getElementById('panels').clientHeight]"); check(q[0] <= 0 and q[1] >= 100, 'and nothing is squeezed for it', q); ph.click('[data-act=CAPTURE]')
         ph.wait_for_timeout(300); ph.screenshot(path='shots/phone-upright.png')
         ph.evaluate("() => { window.__c.width = 1280; window.__c.height = 720; }"); ph.wait_for_function("document.getElementById('cam').videoWidth === 1280"); ph.click('[data-act=CAPTURE]')
-        check(len(Q('take.order')) == 1 and 'TURN THE PHONE BACK, OR SET CROP TO 9:16' in ph.locator('#note').inner_text(), 'turned mid-take, it asks to turn back and captures nothing', Q('msg')); check(not ph.errs, 'no errors on the phone', ph.errs); ph.wait_for_timeout(200); ph.screenshot(path='shots/phone-turned.png')
+        check(len(Q('take.order')) == 1 and 'TURN THE PHONE BACK, OR SET CROP TO 9:16' in ph.locator('#osdBL').inner_text(), 'turned mid-take, it asks to turn back and captures nothing', Q('msg')); check(not ph.errs, 'no errors on the phone', ph.errs); ph.wait_for_timeout(200); ph.screenshot(path='shots/phone-turned.png')
         # a wide film from an upright phone, and turning it no longer matters
         last = "async () => { const { size } = await import(__module('frames.js')); const o = window.__lunchtime.S.take.order, e = size(o.at(-1)); return [e.w, e.h]; }"
         ph.evaluate("() => { window.__c.width = 720; window.__c.height = 1280; const t = document.getElementById('cam').srcObject.getVideoTracks()[0]; t.applyConstraints = async (c) => { window.__asked = c; }; }"); ph.wait_for_function("document.getElementById('cam').videoWidth === 720")
@@ -125,12 +125,12 @@ with sync_playwright() as p:
         check(abs(r['width'] / r['height'] - 16 / 9) < .02, 'CROP 16:9 gives an upright phone a wide monitor', r)
         a = ph.evaluate('window.__asked'); check(a and a['height']['ideal'] >= 1280 and a['width']['ideal'] >= 2275, 'and asks the camera for a larger picture, to stay sharp', a)
         ph.click('[data-act=CAPTURE]'); check(ph.evaluate(last) == [720, 404], 'the frame has the shape of the crop', ph.evaluate(last)); ph.screenshot(path='shots/phone-crop.png')
-        ph.evaluate("() => { window.__c.width = 2160; window.__c.height = 3840; }"); ph.wait_for_function("document.getElementById('cam').videoWidth === 2160"); check(not ph.locator('#note').is_visible(), 'a larger picture in the same crop still fits the take')
+        ph.evaluate("() => { window.__c.width = 2160; window.__c.height = 3840; }"); ph.wait_for_function("document.getElementById('cam').videoWidth === 2160"); ph.wait_for_timeout(100); check(not ph.locator('#osdBL.bad').is_visible(), 'a larger picture in the same crop still fits the take')
         ph.evaluate("() => { window.__c.width = 1920; window.__c.height = 1080; }"); ph.wait_for_function("document.getElementById('cam').videoWidth === 1920"); ph.click('[data-act=CAPTURE]'); check(len(Q('take.order')) == 2, 'with a crop the phone can be turned mid-take', Q('msg'))
         ph.evaluate(T + "action('NEWTAKE')"); ph.click('#askYes'); ph.click('[data-act=CAPTURE]'); check(ph.evaluate(last) == [1280, 720], 'a large picture is brought down to the size chosen', ph.evaluate(last))
         # the user says no (the test browser can't ask, so the answer is given for it)
         no = open_page(b, url, 'phone-390x844'); no.evaluate("() => { navigator.mediaDevices.getUserMedia = async () => { throw new DOMException('no', 'NotAllowedError'); }; }")
         no.click('#btCall'); no.wait_for_function(T + 'S.msgBad')
-        check('BLOCKED' in no.locator('#note').inner_text() and no.locator('#btCall').is_enabled(), 'a refused camera says what to do, and can be tried again', no.evaluate(T + 'S.msg')); no.wait_for_timeout(150); no.screenshot(path='shots/phone-blocked.png')
+        check('BLOCKED' in no.locator('#osdBL').inner_text() and no.locator('#btCall').is_enabled(), 'a refused camera says what to do, and can be tried again', no.evaluate(T + 'S.msg')); no.wait_for_timeout(150); no.screenshot(path='shots/phone-blocked.png')
     b.close()
 done()
