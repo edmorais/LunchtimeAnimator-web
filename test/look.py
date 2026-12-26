@@ -1,7 +1,7 @@
 """Checks every size in both looks, and saves shots/ to look at.   python test/look.py [name part]"""
 import sys
 from playwright.sync_api import sync_playwright
-from common import serve, check, done, open_page, VIEWS, ROOT, FAKE_CAMERA, PHONE_CAMERA
+from common import serve, check, done, open_page, VIEWS, ROOT, FAKE_CAMERA, PHONE_CAMERA, OFFER
 only = sys.argv[1:]
 out = ROOT / 'shots'; out.mkdir(exist_ok=True)
 FILL = """() => { const L = window.__lunchtime, n = performance.now(); for (let i = 0; i < 14; i++) { L.setSetting('exp', i % 5 == 2 ? 2 : 1); L.action('CAPTURE'); }
@@ -39,7 +39,7 @@ with sync_playwright() as p:
     b = p.chromium.launch(args=FAKE_CAMERA)
     for view in VIEWS:
         if only and not any(o in view for o in only): continue
-        pg = open_page(b, url, view, permissions=['camera'], init=PHONE_CAMERA); pg.evaluate(FILL)
+        pg = open_page(b, url, view, permissions=['camera'], init=PHONE_CAMERA); pg.evaluate(FILL); pg.evaluate(OFFER)     # with INSTALL in the corner, there is the least room
         for look, least in (('normal', 4.5), ('contrast', 7)):
             pg.evaluate("(v) => window.__lunchtime.action('SET', { k: 'contrast', v })", 'on' if look == 'contrast' else 'off')
             kind = pg.evaluate("document.getElementById('device').dataset.layout")
@@ -54,6 +54,7 @@ with sync_playwright() as p:
                 if tab in (tabs[0], 'camera', 'export', 'adjust') or (kind == 'side' and tab == 'shoot'): pg.screenshot(path=str(out / ('%s-%s%s.png' % (view, look, '' if tab == tabs[0] else '-' + tab))))
             pg.evaluate("window.__lunchtime.action('CAMERA')"); pg.evaluate("window.__lunchtime.action('REMOTE')"); d = pg.evaluate("(() => { const r = document.getElementById('remote'), b = r.getBoundingClientRect(); return [r.scrollHeight - r.clientHeight, b.left >= 0 && b.right <= innerWidth && b.top >= 0 && b.bottom <= innerHeight, r.scrollWidth <= r.clientWidth]; })()")
             pg.wait_for_timeout(100); pg.screenshot(path=str(out / ('%s-%s-remote.png' % (view, look)))); check(d[1] and d[2], 'the remote window fits the screen', d); pg.keyboard.press('Escape')
+            pg.evaluate("document.getElementById('install').showModal()"); check(pg.evaluate("(() => { const r = document.getElementById('install').getBoundingClientRect(); return r.left >= 0 && r.right <= innerWidth && r.top >= 0 && r.bottom <= innerHeight; })()"), 'the install window fits the screen'); pg.keyboard.press('Escape')
             pg.evaluate("(() => { for (const [k, v] of [['fmt', 'jpg'], ['dest', 'zip']]) __lunchtime.action('SET', { k, v }); __lunchtime.action('EXPORT'); })()"); pg.wait_for_function("document.getElementById('exTitle').textContent.includes('READY')")
             d = pg.evaluate("(() => { const r = document.getElementById('export'), b = r.getBoundingClientRect(); document.getElementById('exShare').hidden = false; return [b.left >= 0 && b.right <= innerWidth && b.top >= 0 && b.bottom <= innerHeight, (() => { const d = document.getElementById('export'), b = d.getBoundingClientRect(); return [...d.querySelectorAll('.key, h2, p')].filter((k) => k.checkVisibility()).every((k) => { const r = k.getBoundingClientRect(); return r.width > 20 && r.height > 8 && r.left >= b.left + 8 && r.right <= b.right - 8 && r.bottom <= b.bottom - 8; }); })(), [...r.querySelectorAll('.key')].filter((k) => k.checkVisibility()).every((k) => k.getBoundingClientRect().height >= 34)]; })()")
             pg.screenshot(path=str(out / ('%s-%s-exported.png' % (view, look)))); check(all(d), 'the export window fits the screen', d); pg.click('#exStop'); pg.evaluate("__lunchtime.action('SET', { k: 'fmt', v: 'mp4' })")

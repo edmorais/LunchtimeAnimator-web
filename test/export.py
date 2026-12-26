@@ -8,7 +8,7 @@ url = serve(); out = ROOT / 'shots'; out.mkdir(exist_ok=True)
 T = 'window.__lunchtime.'
 # pictures the test knows: each has a colour of its own over grain, so its place in the film shows
 COLOURS = [(200, 40, 40), (40, 180, 60), (50, 70, 210), (210, 190, 50), (180, 60, 190), (60, 190, 200)]
-FILL = """async ([colours, w, h, lossless]) => { const F = await import(new URL('frames.js', location.href)), S = __lunchtime.S; let s = 7;
+FILL = """async ([colours, w, h, lossless]) => { const F = await import(__module('frames.js')), S = __lunchtime.S; let s = 7;
   for (const [r, g, b] of colours) { const c = document.createElement('canvas'); c.width = w; c.height = h; const x = c.getContext('2d'), im = x.createImageData(w, h), d = new Uint32Array(im.data.buffer);
     for (let i = 0; i < d.length; i++) { s = (s * 1103515245 + 12345) & 0x7fffffff; const n = (s >> 16) % 41 - 20; d[i] = 0xff000000 | (b + n) << 16 | (g + n) << 8 | (r + n); }
     x.putImageData(im, 0, 0); S.take.insert(F.add(c, lossless)); }

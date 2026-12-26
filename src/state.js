@@ -10,7 +10,7 @@ const SPEC = {
   tab: ['shoot', ['shoot', 'play', 'edit', 'camera', 'export']],
   sideTab: ['capture', ['capture', 'shoot', 'play', 'edit', 'camera', 'export']],     // the same, for a phone held sideways
   onion: ['1', ['0', '1', '3', 'diff']], mix: [45, 0, 100], exp: [1, [1, 2, 3]],
-  timer: [0, [0, 2, 5, 10]], interval: [3, 0.5, 15],
+  timer: [0, [0, 2, 5, 10]], interval: [3, 0.5, 60],
   remote: [''],                      // the key or gamepad button that also captures, see remote.js
   fps: [12, [8, 12, 15, 24]], last: [12, 4, 48],
   loop: [false], ping: [false], autolive: [true],
@@ -59,6 +59,7 @@ export const S = {
   camera: false, starting: false,    // a camera is running, not the test card
   side: false,                       // the layout for a phone held sideways, see layout()
   cams: [], camId: '',               // [{ id, name }], and the one in use
+  update: false,                     // a new version is on the device, waiting
   mp4: null, exporting: false,       // can this browser make video? null: not known yet
   source: 'TEST CARD',
   msg: '', msgBad: false, msgBig: false, msgUntil: 0,     // bad: trouble; big: also written over the picture

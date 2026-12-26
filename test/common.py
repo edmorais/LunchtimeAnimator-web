@@ -47,11 +47,17 @@ PHONE_CAMERA = """(() => {
     if (__refuse === 'mixed' && advanced.length && size.width) throw new DOMException('Mixing is not supported', 'OverconstrainedError'); if (__refuse === 'all' && advanced.length) throw new DOMException('no', 'OverconstrainedError');
     if (size.width) await ac.call(this, size); if (advanced.length || __refuse === 'forgets') Object.assign(of(this), { ...first }); for (const a of advanced) Object.assign(of(this), a); };
 })()"""
+# Chrome's offer to install the app; what became of it is in __offer
+OFFER = "(() => { const e = new Event('beforeinstallprompt', { cancelable: true }); window.__offer = 'made'; e.prompt = () => { __offer = 'asked'; }; e.userChoice = Promise.resolve({ outcome: window.__answer || 'accepted' }); dispatchEvent(e); return e.defaultPrevented; })()"
+# import(__module('frames.js')) gives a test the module the page is using: the same address, version and all
+MODULE = "window.__module = (n) => document.querySelector(`link[href^=\"${n}?\"]`).href"
 READY = 'window.__lunchtime?.S.ready'
-def open_page(browser, url, view, init=None, **kw):
+# `offline`: with the service worker. The other tests go without it, or each page would first store the whole app.
+def open_page(browser, url, view, init=None, offline=False, **kw):
     w, h, dpr, touch = VIEWS[view]
     if browser.browser_type.name != 'firefox': kw['is_mobile'] = touch
-    ctx = browser.new_context(viewport={'width': w, 'height': h}, device_scale_factor=dpr, has_touch=touch, **kw)
+    ctx = browser.new_context(viewport={'width': w, 'height': h}, device_scale_factor=dpr, has_touch=touch, service_workers='allow' if offline else 'block', **kw)
+    ctx.add_init_script(MODULE)
     if init: ctx.add_init_script(init)
     pg = ctx.new_page(); pg.errs = []
     pg.on('pageerror', lambda e: pg.errs.append(str(e)))

@@ -16,11 +16,11 @@ DB = """() => new Promise((ok) => { const r = indexedDB.open('lunchtime-animator
   t.objectStore('images').getAllKeys().onsuccess = (e) => { o.ids = e.target.result; }; t.objectStore('thumbs').getAllKeys().onsuccess = (e) => { o.small = e.target.result; }; t.oncomplete = () => { r.result.close(); ok(o); }; }; })"""
 # a frame as the monitor shows it, made small. JPEG softens colour at sharp edges, so single pixels
 # prove nothing; over the whole picture the same frame is within 0.5 and the next one is 3 or more away
-SEE = """async (i) => { const f = await import('./frames.js'), L = window.__lunchtime, id = L.S.take.id(i); L.setSetting('osd', false); L.action('SEEK', i);
+SEE = """async (i) => { const f = await import(__module('frames.js')), L = window.__lunchtime, id = L.S.take.id(i); L.setSetting('osd', false); L.action('SEEK', i);
   while (!f.ready(id)) { f.picture(id); await new Promise((r) => setTimeout(r, 20)); } for (let k = 0; k < 3; k++) await new Promise(requestAnimationFrame);
   const s = document.createElement('canvas'); s.width = 64; s.height = 36; const x = s.getContext('2d'); x.drawImage(document.getElementById('screen'), 0, 0, 64, 36); return [...x.getImageData(0, 0, 64, 36).data]; }"""
 # captures, then waits until the live picture is plainly another one: pretend cameras can be slow to change
-SHOOT = """async () => { const { drawLive } = await import('./camera.js'), s = document.createElement('canvas'); s.width = 64; s.height = 36; const x = s.getContext('2d', { willReadFrequently: true });
+SHOOT = """async () => { const { drawLive } = await import(__module('camera.js')), s = document.createElement('canvas'); s.width = 64; s.height = 36; const x = s.getContext('2d', { willReadFrequently: true });
   const look = () => { drawLive(x); return x.getImageData(0, 0, 64, 36).data; }, a = look(), end = performance.now() + 9000; window.__lunchtime.action('CAPTURE');
   for (;;) { await new Promise((r) => setTimeout(r, 50)); const b = look(); let d = 0; for (let i = 0; i < a.length; i++) d += Math.abs(a[i] - b[i]); if (d / a.length > 3) return true; if (performance.now() > end) return d / a.length; } }"""
 apart = lambda a, b: sum(abs(x - y) for x, y in zip(a, b)) / len(a)
@@ -77,8 +77,8 @@ with sync_playwright() as p:
     # more frames than fit decoded in memory: 1 second apart is not needed, only different pictures
     if engine == 'chromium':
         pg.evaluate("async () => { for (let i = 0; i < 90; i++) { window.__lunchtime.action('CAPTURE'); await new Promise((r) => setTimeout(r, 12)); } }"); saved()
-        pg.keyboard.press('End'); pg.wait_for_timeout(200); pg.keyboard.press('Home'); fetched = pg.evaluate("async () => { const f = await import('./frames.js'), t = window.__lunchtime.S.take, end = performance.now() + 8000; while (!f.ready(t.id(0)) && performance.now() < end) await new Promise((r) => setTimeout(r, 20)); return f.ready(t.id(0)); }")
-        sharp = pg.evaluate("async () => { const { ready } = await import('./frames.js'); const o = window.__lunchtime.S.take.order; return [ready(o[0]), o.filter(ready).length, o.length]; }")
+        pg.keyboard.press('End'); pg.wait_for_timeout(200); pg.keyboard.press('Home'); fetched = pg.evaluate("async () => { const f = await import(__module('frames.js')), t = window.__lunchtime.S.take, end = performance.now() + 8000; while (!f.ready(t.id(0)) && performance.now() < end) await new Promise((r) => setTimeout(r, 20)); return f.ready(t.id(0)); }")
+        sharp = pg.evaluate("async () => { const { ready } = await import(__module('frames.js')); const o = window.__lunchtime.S.take.order; return [ready(o[0]), o.filter(ready).length, o.length]; }")
         check(fetched and sharp[1] < sharp[2], 'a long take keeps only part of itself in memory (%d of %d), and fetches the rest' % (sharp[1], sharp[2]), sharp); act('LIVE')
 
     # no room left
@@ -99,7 +99,7 @@ with sync_playwright() as p:
         n = len(order()); pg.click('[data-key="size"] [data-v="480"]'); running(); pg.wait_for_function("document.getElementById('cam').videoWidth === 640")
         act('CAPTURE'); check(len(order()) == n and 'SET CROP TO 16:9' in msg(), 'a picture of another shape is refused', msg())
         pg.click('[data-key="size"] [data-v="1080"]'); pg.wait_for_function("document.getElementById('cam').videoWidth === 1920"); running(); act('CAPTURE')
-        sz = pg.evaluate("async () => { const { size } = await import('./frames.js'); const o = window.__lunchtime.S.take.order, e = size(o.at(-1)); return [e.w, e.h]; }")
+        sz = pg.evaluate("async () => { const { size } = await import(__module('frames.js')); const o = window.__lunchtime.S.take.order, e = size(o.at(-1)); return [e.w, e.h]; }")
         check(len(order()) == n + 1 and sz == [1280, 720], 'the same shape at another size is fitted to the take', sz)
         pg.evaluate("document.getElementById('cam').srcObject.getVideoTracks()[0].onended()"); check(not S('camera') and 'DISCONNECTED' in msg(), 'a camera that is unplugged gives way to the test card', msg())
         pg.evaluate("navigator.mediaDevices.dispatchEvent(new Event('devicechange'))"); running(); check(True, 'and comes back when it is plugged in again')
@@ -119,7 +119,7 @@ with sync_playwright() as p:
         ph.evaluate("() => { window.__c.width = 1280; window.__c.height = 720; }"); ph.wait_for_function("document.getElementById('cam').videoWidth === 1280"); ph.click('[data-act=CAPTURE]')
         check(len(Q('take.order')) == 1 and 'TURN THE PHONE BACK, OR SET CROP TO 9:16' in ph.locator('#note').inner_text(), 'turned mid-take, it asks to turn back and captures nothing', Q('msg')); check(not ph.errs, 'no errors on the phone', ph.errs); ph.wait_for_timeout(200); ph.screenshot(path='shots/phone-turned.png')
         # a wide film from an upright phone, and turning it no longer matters
-        last = "async () => { const { size } = await import('./frames.js'); const o = window.__lunchtime.S.take.order, e = size(o.at(-1)); return [e.w, e.h]; }"
+        last = "async () => { const { size } = await import(__module('frames.js')); const o = window.__lunchtime.S.take.order, e = size(o.at(-1)); return [e.w, e.h]; }"
         ph.evaluate("() => { window.__c.width = 720; window.__c.height = 1280; const t = document.getElementById('cam').srcObject.getVideoTracks()[0]; t.applyConstraints = async (c) => { window.__asked = c; }; }"); ph.wait_for_function("document.getElementById('cam').videoWidth === 720")
         ph.evaluate(T + "action('NEWTAKE')"); ph.click('#askYes'); ph.click('#tab-camera'); ph.click('[data-key="crop"] [data-v="16:9"]'); until(ph, "(() => { const r = document.getElementById('screen').getBoundingClientRect(); return Math.abs(r.width / r.height / (16 / 9) - 1) < .02; })()"); r = ph.locator('#screen').bounding_box()
         check(abs(r['width'] / r['height'] - 16 / 9) < .02, 'CROP 16:9 gives an upright phone a wide monitor', r)

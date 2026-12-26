@@ -8,7 +8,7 @@ T = 'window.__lunchtime.'
 FILL = "async (n) => { for (let i = 0; i < n; i++) { window.__lunchtime.action('CAPTURE'); await new Promise((r) => setTimeout(r, 15)); } window.__lunchtime.S.msgUntil = 0; }"
 # notes every frame that reaches the screen, when, and whether it was the full picture; ends when playback does,
 # when it goes back to an earlier frame (`back`), or after `ms`. `gap` is the longest wait between two redraws: no frame can be timed better than that
-WATCH = """async ({ act, ms, back }) => { const { ready } = await import('./frames.js'), L = window.__lunchtime, out = []; L.action(act); const t0 = performance.now(); let was = null, draws = 0, full = 0, gap = 0, prev = 0;
+WATCH = """async ({ act, ms, back }) => { const { ready } = await import(__module('frames.js')), L = window.__lunchtime, out = []; L.action(act); const t0 = performance.now(); let was = null, draws = 0, full = 0, gap = 0, prev = 0;
   while (performance.now() - t0 < ms) { const now = await new Promise(requestAnimationFrame); if (prev) gap = Math.max(gap, now - prev); prev = now; if (L.S.mode !== 'play') { out.push([null, now]); break; } const h = L.S.take.head; draws++; full += ready(L.S.take.id(h)); if (h !== was) { out.push([h, now]); if (back && was !== null && h < was) break; was = h; } }
   return { seen: out.map((x) => x[0]), time: out.map((x) => Math.round(x[1] - out[0][1])), full: full / draws, gap: Math.round(gap) }; }"""
 with sync_playwright() as p:
@@ -28,7 +28,7 @@ with sync_playwright() as p:
     check(ontime(r, 2000), '24 frames at 12 fps take 2 seconds', (r['time'][-1], r['gap']))
     check(mode() == 'live' and head() == n - 1, 'and AUTO LIVE goes back to the live picture')
     # a screen so slow that it misses the end: playback still ends on the last frame
-    slow = pg.evaluate("async () => { const L = window.__lunchtime, a = await import('./actions.js'), n = L.S.take.size; L.setSetting('autolive', false); L.action('PLAY'); const t = performance.now(); a.tick(t + 500); a.tick(t + 1400); a.tick(t + 2300); a.tick(t + 3200); return [L.S.mode, L.S.take.head, n]; }")
+    slow = pg.evaluate("async () => { const L = window.__lunchtime, a = await import(__module('actions.js')), n = L.S.take.size; L.setSetting('autolive', false); L.action('PLAY'); const t = performance.now(); a.tick(t + 500); a.tick(t + 1400); a.tick(t + 2300); a.tick(t + 3200); return [L.S.mode, L.S.take.head, n]; }")
     check(slow[0] == 'review' and slow[1] == slow[2] - 1, 'a screen that misses the end still stops on the last frame', slow)
     put(autolive=False, fps=24, last=8); r = watch('PLAYLAST'); check(r['seen'][0] == n - 8 and ontime(r, 333), 'LAST plays the last frames', r)
     check(mode() == 'review' and head() == n - 1, 'without AUTO LIVE it stays on the last frame')
@@ -67,7 +67,7 @@ with sync_playwright() as p:
         for k in range(1, 9): touch('touchMove', a[0] - 20 * k, a[1]); ph.wait_for_timeout(16)
         touch('touchEnd'); ph.wait_for_timeout(300); check(po() == o and ph.evaluate("document.getElementById('strip').scrollLeft") > 60 and ph.locator('.ghost').count() == 0, 'a finger that moves at once scrolls', ph.evaluate("document.getElementById('strip').scrollLeft")); check(not ph.errs, 'no errors on the phone', ph.errs)
         # a long take of large pictures, all from the device: is each decoded in time?
-        big = open_page(b, url, 'laptop-1280x720'); big.evaluate("""async () => { const f = await import('./frames.js'), L = window.__lunchtime; for (let i = 0; i < 72; i++) { const c = document.createElement('canvas'); c.width = 1920; c.height = 1080; const x = c.getContext('2d');
+        big = open_page(b, url, 'laptop-1280x720'); big.evaluate("""async () => { const f = await import(__module('frames.js')), L = window.__lunchtime; for (let i = 0; i < 72; i++) { const c = document.createElement('canvas'); c.width = 1920; c.height = 1080; const x = c.getContext('2d');
           for (let k = 0; k < 260; k++) { x.fillStyle = `hsl(${k * 37 + i * 9} 60% ${30 + k % 40}%)`; x.fillRect((k * 173 + i * 11) % 1920, (k * 97) % 1080, 260, 160); } L.S.take.insert(f.add(c, false)); await new Promise((r) => setTimeout(r, 5)); } L.setSetting('fps', 24); L.action('LIVE'); }"""); big.wait_for_function(T + "S.save === ''", timeout=30000)
         big.reload(); big.wait_for_function(READY); r = big.evaluate(WATCH, {'act': 'PLAY', 'ms': 9000}); print('   1080p at 24 fps from the device: %.0f%% of redraws had the full picture, %d of 72 frames shown, %d ms' % (100 * r['full'], len(r['seen']) - 1, r['time'][-1]))
         check(abs(r['time'][-1] - 3000) < 500, 'a long take of 1080p pictures plays at its speed', r['time'][-1])

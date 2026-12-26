@@ -7,6 +7,7 @@ import { startRemote, onRemote } from './remote.js';
 import { onAdjust } from './adjust.js';
 import { startExportWindow, onExport } from './export-window.js';
 import { startUI, layout, drawStrip } from './ui.js';
+import { onInstall, takeUpdate, startOffline } from './install.js';
 import { claim } from './store.js';
 import { restore, onFrames } from './frames.js';
 import { onCamera, resumeCamera, stopCamera } from './camera.js';
@@ -21,6 +22,7 @@ onRemote({ changed: refresh, shoot: () => action('CAPTURE'), others: meaning });
 onAdjust({ changed: refresh, say });
 onExport({ changed: refresh, say });
 startExportWindow();
+onInstall({ changed: refresh, say });
 (function frame(now) { pollPads(); tick(now); draw(now); requestAnimationFrame(frame); })(performance.now());
 
 const MB = 1e6;
@@ -42,6 +44,8 @@ onFrames({
 });
 addEventListener('beforeunload', (e) => { if (S.exporting || (S.ready && S.save && !S.take.empty)) e.preventDefault(); });
 
+if (await takeUpdate()) await new Promise(() => {});     // the page is loading again
+startOffline();
 if (!await claim(takingOver(), () => { S.ready = false; S.save = 'off'; stopCamera(false); elsewhere(); })) elsewhere();
 else {
   let late;

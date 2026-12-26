@@ -7,6 +7,12 @@
 <meta name="description" content="A stop-motion studio in your browser: onion skin, instant playback, frame editing, and export to image sequences or MP4.">
 <meta name="theme-color" content="#171a20">
 <meta name="color-scheme" content="dark">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icons/icon.svg" type="image/svg+xml">
+<link rel="icon" href="icons/favicon-32.png" sizes="32x32" type="image/png">
+<link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+<meta name="apple-mobile-web-app-title" content="Lunchtime">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <!--HEAD-->
 <link rel="preload" href="fonts/saira-semi-condensed-latin-600-normal.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="stylesheet" href="app.css">
@@ -40,9 +46,10 @@ try {
 
 <div class="stage">
 <main class="device" id="device" data-layout="port" data-mode="live">
-  <h1 class="brand"><span>LUNCHTIME ANIMATOR</span><small>STOP-MOTION STATION</small></h1>
+  <h1 class="brand"><span>LUNCHTIME ANIMATOR</span><small>STOP-MOTION STATION <!--VERSION--></small></h1>
   <div class="corner">
-    <button class="tiny" id="btInstall" hidden>INSTALL<span class="cap"><svg viewBox="0 0 10 10" aria-hidden="true"><path d="M5 1v5M2.6 3.800 5 6.200 7.400 3.800M1.500 8.500h7"/></svg></span></button>
+    <button class="tiny" id="btUpdate" data-act="UPDATE" title="Change to the new version. The take stays." hidden>UPDATE<span class="cap"><svg viewBox="0 0 10 10" aria-hidden="true"><path d="M8.500 5A3.500 3.500 0 1 1 7.300 2.400M7.600.8v1.900H5.700"/></svg></span></button>
+    <button class="tiny" id="btInstall" data-act="INSTALL" title="Install as an app" hidden>INSTALL<span class="cap"><svg viewBox="0 0 10 10" aria-hidden="true"><path d="M5 1v5M2.6 3.800 5 6.200 7.400 3.800M1.500 8.500h7"/></svg></span></button>
     <button class="tiny" id="btContrast" data-act="CONTRAST" aria-label="UI high contrast" title="High contrast on or off">UI<span class="cap"><svg viewBox="0 0 10 10" aria-hidden="true"><circle cx="5" cy="5" r="3.8"/><path class="solid" d="M5 1.2a3.8 3.8 0 0 1 0 7.6z"/></svg></span></button>
     <button class="tiny" id="btHelp" data-act="HELP" aria-label="Help and shortcuts" title="Help and shortcuts (H)">HELP<span class="cap">?</span></button>
   </div>
@@ -108,7 +115,7 @@ try {
           <button class="key" data-v="0">OFF</button><button class="key" data-v="2">2 S</button><button class="key" data-v="5">5 S</button><button class="key" data-v="10">10 S</button></div></div>
       <div class="pair">
         <button class="key" data-toggle="lapse"><i class="led"></i>TIME-LAPSE</button>
-        <label class="fader"><span class="lab">INTERVAL</span><output></output><input type="range" data-key="interval" min="0.5" max="15" step="0.5" data-unit=" S" data-dec="1"></label>
+        <label class="fader"><span class="lab">INTERVAL</span><output></output><input type="range" data-key="interval" min="0.5" max="60" step="0.5" data-unit=" S" data-dec="1"></label>
       </div>
       <button class="key" data-act="REMOTE" id="btRemote">SET REMOTE KEY</button>
     </section>
@@ -193,6 +200,7 @@ try {
       <div class="field"><h3 id="l-qual">FRAME QUALITY</h3>
         <div class="seg" role="group" aria-labelledby="l-qual" data-key="quality">
           <button class="key" data-v="high">HIGH</button><button class="key" data-v="lossless">LOSSLESS</button></div></div>
+      <p class="hint" id="about">Lunchtime Animator <!--VERSION--></p>
     </section>
     </div>
   </div>
@@ -219,6 +227,13 @@ try {
   <progress id="exBar" max="1" value="0" aria-label="Progress"></progress>
   <p id="exText"></p>
   <form method="dialog"><button class="key" type="button" id="exStop">CANCEL</button><button class="key" type="button" id="exSave">SAVE</button><button class="key" type="button" id="exShare">SHARE</button></form>
+</dialog>
+
+<dialog class="sheet small" id="install" aria-labelledby="h-install" aria-describedby="instHow">
+  <h2 id="h-install">INSTALL THE APP</h2>
+  <p id="instHow"></p>
+  <p class="fine">The installed app keeps a take of its own. If you have one here that you need, export it first.</p>
+  <form method="dialog"><button class="key main">CLOSE</button></form>
 </dialog>
 
 <dialog class="sheet small" id="ask" aria-labelledby="h-ask" aria-describedby="askText">

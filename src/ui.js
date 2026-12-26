@@ -9,6 +9,7 @@ import { pad, timecode } from './take.js';
 import { KEYS } from './input.js';
 import { keyName } from './remote.js';
 import { rows } from './adjust.js';
+import { canInstall } from './install.js';
 import { outlook, canFolder } from './export-window.js';
 
 const $ = (id) => document.getElementById(id);
@@ -333,6 +334,9 @@ export function sync() {
   for (const e of all('[data-when]')) e.hidden = !e.dataset.when.split('&').every((c) => { const [k, v] = c.split('='); return v.split('|').includes(String(set[k])); });
   if (!canFolder) $('fDest').hidden = true;
   $('btMp4').hidden = S.mp4 === false;
+  // one place in the corner for both, and a new version comes first
+  $('btUpdate').hidden = !S.update; $('btInstall').hidden = S.update || !canInstall();
+  device.classList.toggle('offers', S.update || canInstall());
   $('exInfo').textContent = outlook();
   drawTabs();
 

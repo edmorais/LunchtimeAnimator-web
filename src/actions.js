@@ -7,6 +7,7 @@ import { awake, isAwake } from './awake.js';
 import { openRemote } from './remote.js';
 import * as adjust from './adjust.js';
 import { startExport } from './export-window.js';
+import { install, update } from './install.js';
 import { source, grab, shapeProblem, startCamera, stopCamera, tune } from './camera.js';
 import { ask } from './dialogs.js';
 import { flash } from './monitor.js';
@@ -189,7 +190,7 @@ const A = {
     S.lapse = !S.lapse; S.lapsing = false;
     if (!S.lapse) return say('TIME-LAPSE OFF');
     if (S.mode !== 'live') live();
-    say('TIME-LAPSE READY. PRESS CAPTURE TO START', false, 6000, true);
+    say('PRESS CAPTURE TO START TIME-LAPSE', false, 6000);      // a phone's display cuts the end off
   },
   ADJUST() {
     if (S.adjust) { S.adjust = false; return; }
@@ -200,6 +201,7 @@ const A = {
   REVERT() { adjust.revert(); say('CAMERA AS IT WAS'); },
   REMOTE() { openRemote(); },
   EXPORT() { stop(); startExport(); },
+  INSTALL() { install(); }, UPDATE() { update(); },
 };
 
 const EDITS = new Set(['CAPTURE', 'SCREEN', 'DELETE', 'UNDO', 'REDO', 'DUP', 'MOVE', 'MOVEL', 'MOVER', 'NEWTAKE']);
